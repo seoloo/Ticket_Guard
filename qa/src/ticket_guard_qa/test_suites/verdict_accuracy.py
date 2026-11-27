@@ -145,7 +145,7 @@ class VerdictAccuracySuite:
             SessionStep.VERDICT_RECEIVED: Counter(judged_key[key] for key in judged_key if key in system_verdicts),
         }))
         # 판정 API 응답 = 세션 시작 응답 · 끝까지 진행한 세션만 · 즉시 차단은 오류율에서 제외 · 대상 0 = 측정 불가(값 없음)
-        latency_values_sec = [result.latency_ms / 1000 for result in session_results if result.is_completed]
+        latency_values_sec = [result.api_response_latency_ms / 1000 for result in session_results if result.is_completed]
         judged_results = [result for result in session_results if not result.is_blocked]
         error_count = sum(1 for result in judged_results if result.is_error)
         metrics = {
@@ -157,7 +157,8 @@ class VerdictAccuracySuite:
         blocked_line = describe_blocked_sessions(answer_key, session_results)
         return SuiteResult(
             suite_name=self.suite_name,
-            outcome=SuiteOutcome.PASSED,  # 측정 완료 · 합격은 합격 기준이 판단
+            # 판정 수신율 기준 미만 = 탐지율 · 오탐률 측정 불가 → SKIPPED · 탐지 회귀와 같은 표시
+            outcome=SuiteOutcome.PASSED if collection.is_measurable else SuiteOutcome.SKIPPED,
             metrics=metrics,
             message=MESSAGE_LINE_SEPARATOR.join([describe_verdict_collection(collection), *([blocked_line] if blocked_line else [])]),
             details={**build_result_details(judged_key, system_verdicts), "rule_hit_count_by_rule_id": rule_hit_count_by_rule_id,
