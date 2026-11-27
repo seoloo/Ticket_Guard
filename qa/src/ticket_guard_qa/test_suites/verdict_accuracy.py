@@ -3,6 +3,7 @@ import time
 from collections import Counter
 from collections.abc import Callable
 
+from ticket_guard_qa.test_runs.run_cancellation import cancellable_sleep
 from ticket_guard_qa.answer_key.expected_verdicts import build_answer_key, plan_virtual_users
 from ticket_guard_qa.domain.enums import SessionStep, SuiteOutcome, TargetKind
 from ticket_guard_qa.domain.models import (
@@ -114,7 +115,7 @@ class VerdictAccuracySuite:
         "매크로 탐지 90% 이상(브라우저 자동화 70%) · 사람 오판 1% 이하",
     )
 
-    def __init__(self, live_settle_sec: float = LIVE_VERDICT_SETTLE_SEC, sleep: Callable[[float], None] = time.sleep) -> None:
+    def __init__(self, live_settle_sec: float = LIVE_VERDICT_SETTLE_SEC, sleep: Callable[[float], None] = cancellable_sleep) -> None:
         self.live_settle_sec = live_settle_sec
         self.sleep = sleep
 
@@ -146,7 +147,7 @@ class VerdictAccuracySuite:
         }))
         # 판정 API 응답 = 세션 시작 응답 · 끝까지 진행한 세션만 · 즉시 차단은 오류율에서 제외 · 대상 0 = 측정 불가(값 없음)
         latency_values_sec = [result.api_response_latency_ms / 1000 for result in session_results if result.is_completed]
-        judged_results = [result for result in session_results if not result.is_blocked]
+        judged_results = [result for result in session_results if not result.is_excluded]
         error_count = sum(1 for result in judged_results if result.is_error)
         metrics = {
             **(calculate_detection_metrics(judged_key, system_verdicts) if collection.is_measurable else {}),
