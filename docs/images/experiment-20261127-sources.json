@@ -1,0 +1,71 @@
+{
+  "run_id": "run-20261127-080252-911a",
+  "source_pdf": "TicketGuard_매크로봇_예매시뮬레이션_실험보고서.pdf",
+  "source_pdf_sha256": "e6b04ef3da708fa17b56e70670dee564da27e4866a9b845f3806a21258162308",
+  "analysis_commit": "5a945314d1f4b2babe226e085e65d9cb41633229",
+  "figures": [
+    {
+      "file": "experiment-20261127-flow.png",
+      "method": "PDF embedded PNG extraction",
+      "page": 7,
+      "sha256": "2decaf2ef7bb827e914a8f34bbc1550bce9975c34d67314ab0b78ad88bbd99c1",
+      "size": [
+        1654,
+        546
+      ]
+    },
+    {
+      "file": "experiment-20261127-recovery.png",
+      "method": "PDF embedded PNG extraction; original panels stacked vertically without resampling",
+      "page": 8,
+      "sha256": "c13fe886442e0ce923497d2165626774848ceba5558960d88079aff48b19f61c",
+      "size": [
+        895,
+        1140
+      ]
+    },
+    {
+      "file": "experiment-20261127-flowtime.png",
+      "method": "PDF embedded PNG extraction; original panels stacked vertically without resampling",
+      "page": 9,
+      "sha256": "3d2589da307bbcd97e7be33681a1fc855545cfcdb12b82f9c59909cca698fa57",
+      "size": [
+        826,
+        1118
+      ]
+    },
+    {
+      "file": "experiment-20261127-network.png",
+      "method": "PDF embedded PNG extraction; original panels stacked vertically without resampling",
+      "page": 11,
+      "sha256": "440930b98587fa50d8b3cad982bb1e20af7b38d71fb3ff0456156775035c31b1",
+      "size": [
+        826,
+        1114
+      ]
+    },
+    {
+      "file": "experiment-20261127-load.png",
+      "method": "PDF embedded PNG extraction",
+      "page": 12,
+      "sha256": "51200bb5c13ea8707b3e2776849c39c3f39a3e343fe6856564080c73d8a1af14",
+      "size": [
+        1645,
+        632
+      ]
+    },
+    {
+      "file": "experiment-20261127-anomaly.png",
+      "method": "reconstructed from report aggregates",
+      "pages": [
+        13,
+        14
+      ],
+      "sha256": "d178c6b8ae6fd7ffcf7f3d25cfe6d8b6c6c312117f5d5a078116b5d31033be85",
+      "size": [
+        1400,
+        900
+      ]
+    }
+  ]
+}
