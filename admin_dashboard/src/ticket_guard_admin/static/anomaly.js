@@ -1,38 +1,48 @@
 /* 관리자 이상 관측 · DOM 텍스트로 근거 표시, 서버로 쓰기 요청 없음 */
 (() => {
   'use strict';
-  let lifecycle;
+  let lifecycle, signature, inspectedEvent, inspectedUser;
   function init() {
-  lifecycle?.abort();
-  lifecycle=new AbortController();
   const node=document.querySelector('[data-monitor-data]');
   if(!node)return;
   const data=JSON.parse(node.textContent).anomaly;
   if(!data)return;
+  const nextSignature=JSON.stringify(data);
+  if(signature===nextSignature)return;
+  signature=nextSignature;
+  const selectedEvent=document.querySelector('[data-an-event][aria-pressed="true"]')?.dataset.anEvent || inspectedEvent;
+  const selectedUser=document.querySelector('[data-an-user][aria-pressed="true"]')?.dataset.anUser || inspectedUser;
+  lifecycle?.abort();lifecycle=new AbortController();
+  const options={signal:lifecycle.signal};
   const $=id=>document.getElementById(id);
   const time=value=>new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(new Date(Number(value)*1000));
   const labels={booking_confirm_request:'구매 요청',booking_confirm_success:'구매 성공',server_request:'구매 요청·응답 서버 관측',queue_enter:'대기열 진입',queue_register:'대기열 등록'};
   document.querySelectorAll('[data-an-time]').forEach(cell=>cell.textContent=time(cell.dataset.anTime));
   function timeline(id,rows){
+    const signature=JSON.stringify(rows);
+    if($(id).dataset.signature===signature)return;
+    $(id).dataset.signature=signature;
     $(id).replaceChildren(...rows.map(row=>{const li=document.createElement('li'),at=document.createElement('time');at.textContent=time(row.at);li.append(at,document.createTextNode(labels[row.kind]||row.kind));return li;}));
   }
   const events=[...document.querySelectorAll('[data-an-event]')];
   events.forEach(button=>button.addEventListener('click',()=>{
     events.forEach(b=>b.setAttribute('aria-pressed',String(b===button)));
-    const row=data.detections.find(r=>r.eventId===button.dataset.anEvent);
+    inspectedEvent=button.dataset.anEvent;
+    const row=data.detections.find(r=>r.eventId===inspectedEvent);
     $('an-timeline-title').textContent=`계정 ${row.user} 타임라인`;
     timeline('an-timeline',data.timelines[row.eventId]||row.evidence);
-  }));
+  },options));
   const accounts=[...document.querySelectorAll('[data-an-account]')];
   accounts.forEach(button=>button.addEventListener('click',()=>{
     accounts.forEach(b=>b.setAttribute('aria-pressed',String(b===button)));
-    const row=data.accounts[Number(button.dataset.anAccount)];
+    inspectedUser=button.dataset.anUser;
+    const row=data.accounts.find(r=>r.user===inspectedUser);
     $('an-account-title').textContent=`계정 ${row.user} 상세`;
     $('an-speed').textContent=row.durations.length?`${row.durations.map(v=>v.toFixed(3)).join(', ')}초 · 대기열 진입 → 구매 성공`:'완료 시간 근거 부족 또는 정책 미설정';
     $('an-route').textContent='정확한 요청·응답과 구매의 연결 계약 미수집';
     $('an-results').textContent=row.bookings.map(b=>`${b.id} ${b.quantity}매 (${b.show||'공연 미확인'} / ${b.schedule||'회차 미확인'})`).join(' · ');
     timeline('an-purchase-timeline',row.evidence);
-  }));
+  },options));
   function chart(){
     const host=$('an-chart');if(!host||!host.getBoundingClientRect().width)return;
     const signature=JSON.stringify([data.series,data.policy,host.clientWidth]);
@@ -56,9 +66,13 @@
     const mode=button.dataset.anMode;document.querySelectorAll('[data-an-panel]').forEach(panel=>panel.hidden=panel.dataset.anPanel!==mode);
     document.querySelectorAll('[data-an-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b===button)));
     const url=new URL(location.href);if(mode==='post')url.searchParams.set('anomaly_mode','post');else url.searchParams.delete('anomaly_mode');history.replaceState(null,'',url);chart();
-  }));
+  },options));
   if(new URL(location.href).searchParams.get('anomaly_mode')==='post')document.querySelector('[data-an-mode="post"]').click();
-  if(events.length)events[0].click();if(accounts.length)accounts[0].click();
+  const event=selectedEvent?events.find(b=>b.dataset.anEvent===selectedEvent):events[0];
+  const account=selectedUser?accounts.find(b=>b.dataset.anUser===selectedUser):accounts[0];
+  event?.click();account?.click();
+  if(selectedEvent&&!event) $('an-timeline-title').textContent='선택한 사건이 현재 목록 범위 밖에 있음 · 이전 상세 유지';
+  if(selectedUser&&!account) $('an-account-title').textContent='선택한 계정이 현재 목록 범위 밖에 있음 · 이전 상세 유지';
   window.addEventListener('hashchange',chart,{signal:lifecycle.signal});window.addEventListener('resize',chart,{signal:lifecycle.signal});chart();
   }
   window.addEventListener('monitor:updated',init);

@@ -1,12 +1,19 @@
 /* 새 영역 내부에서만 선택 상태·공통 상세를 갱신한다. 기존 타임라인 선택과 독립적이다. */
 (() => {
   'use strict';
+  const states=new WeakMap();
   function init() {
   document.querySelectorAll('[data-stage-detection-root]').forEach(root => {
     const node=root.querySelector('[data-sd-data]');
     if(!node) return;
+    const previous=states.get(root);
+    if(previous?.data===node.textContent)return;
+    const selected=root.querySelector('[data-sd-metric][aria-pressed="true"]')?.dataset.sdMetric;
+    previous?.controller.abort();
+    const controller=new AbortController();
     let stages;
     try { stages=JSON.parse(node.textContent); } catch { return; }
+    states.set(root,{data:node.textContent,controller});
     const metrics=new Map(stages.flatMap(stage => stage.metrics.map(metric => [metric.key,metric])));
     const buttons=Array.from(root.querySelectorAll('[data-sd-metric]'));
     const rows=root.querySelector('[data-sd-rows]');
@@ -15,6 +22,9 @@
     function select(key) {
       const metric=metrics.get(key);
       if(!metric) return;
+      const detailSignature=JSON.stringify(metric);
+      if(root.dataset.detailSignature===detailSignature)return;
+      root.dataset.detailSignature=detailSignature;
       buttons.forEach(button => button.setAttribute('aria-pressed',String(button.dataset.sdMetric===key)));
       root.querySelectorAll('[data-detection-stage]').forEach(stage => {
         const active=stage.dataset.detectionStage===metric.stage_key;
@@ -50,12 +60,13 @@
       if(metric.truncated) notes.push('목록은 최근 200개까지 · 탐지 수는 전체 관측 범위 집계');
       if(metric.action_count===null) notes.push('실제 조치 연결 근거 없음 · 미조치로 단정하지 않음');
     }
-    buttons.forEach(button => button.addEventListener('click',() => select(button.dataset.sdMetric)));
+    buttons.forEach(button => button.addEventListener('click',() => select(button.dataset.sdMetric),{signal:controller.signal}));
     const initial=Array.from(metrics.values()).find(metric => metric.value!==null && metric.value>0)
       || Array.from(metrics.values()).find(metric => metric.value!==null)
       || Array.from(metrics.values()).find(metric => metric.implemented)
       || Array.from(metrics.values())[0];
-    if(initial) select(initial.key);
+    if(selected && metrics.has(selected)) select(selected);
+    else if(initial) select(initial.key);
   });
   }
   window.addEventListener('monitor:updated',init);
