@@ -477,18 +477,18 @@ class LoginPageTimeoutPage(FakeBrowserPage):
         await super().goto(url)
 
 
-def test_unresponsive_login_drops_the_bot_instead_of_failing():
+def test_unresponsive_login_is_an_error():
     api, _ = build_live_api(LoginNoResponsePage)
     result = send_virtual_user_traffic(api, [build_plan()], 10)[0]
-    assert result.booking_outcome is BookingOutcome.DROPPED and not result.is_error  # 오류가 아닌 탈락
+    assert result.is_error and result.booking_outcome is None  # 서버 응답 없음 = 오류
     assert result.failed_step == "browser login · BROWSER_LOGIN_NO_RESPONSE"
     assert not api.accounts_in_use  # 계정 바로 반환
 
 
-def test_browser_timeout_before_booking_drops_but_later_timeout_stays_error():
+def test_browser_timeout_before_and_after_booking_start_are_errors():
     api, _ = build_live_api(LoginPageTimeoutPage)
-    dropped = send_virtual_user_traffic(api, [build_plan()], 10)[0]
-    assert dropped.is_dropped and not dropped.is_error and dropped.failed_step.startswith("browser login · Error")
+    before_start = send_virtual_user_traffic(api, [build_plan()], 10)[0]
+    assert before_start.is_error and before_start.failed_step.startswith("browser login · Error")
     api, _ = build_live_api(SeatClickBrokenPage)
-    failed = send_virtual_user_traffic(api, [build_plan()], 10)[0]
-    assert failed.is_error and not failed.is_dropped  # 예매 시작 후 = 시스템 확인 필요 · 오류 유지
+    after_start = send_virtual_user_traffic(api, [build_plan()], 10)[0]
+    assert after_start.is_error

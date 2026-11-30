@@ -141,8 +141,7 @@ def build_booking_flow_view(result: SuiteResult) -> SuiteResultView:
     success_count = int(metrics.get("booking_flow_success_count", 0))
     failure_count = int(metrics.get("booking_flow_failure_count", 0))
     blocked_count = int(metrics.get("booking_flow_blocked_count", 0))
-    dropped_count = int(metrics.get("booking_flow_dropped_count", 0))
-    planned_count = success_count + failure_count + blocked_count + dropped_count  # 전체 VU · 차단 · 탈락 포함
+    planned_count = success_count + failure_count + blocked_count  # 전체 VU · 차단 포함
     view = SuiteResultView(raw_message=result.message)
     lines = [(kind, humanize_text(text)) for kind, text in split_message_lines(result.message)]
     fail_texts = [text.split(SEGMENT_SEPARATOR + "예매 완료")[0] for kind, text in lines if kind == "fail"]  # 이전 기록 = 한 줄
@@ -153,7 +152,6 @@ def build_booking_flow_view(result: SuiteResult) -> SuiteResultView:
         SuiteTile("예매 완료", str(int(metrics.get("booking_flow_booked_count", 0)))),
         SuiteTile("매진", str(int(metrics.get("booking_flow_sold_out_count", 0)))),
         *([SuiteTile("차단", str(blocked_count))] if blocked_count else []),
-        *([SuiteTile("탈락", str(dropped_count))] if dropped_count else []),  # QA 브라우저 봇 · 오류 아님 · 회색
         SuiteTile("오류", f"{failure_count}/{planned_count}", failure_count > 0),
     ]
     if "booking_flow_p95_latency_ms" in metrics:
