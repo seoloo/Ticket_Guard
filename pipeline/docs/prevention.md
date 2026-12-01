@@ -53,7 +53,7 @@
 ## 영속 상태 및 구매 원장
 
 웹 정책, 구매 원장, 취소·환불 조정, 이벤트 outbox는 전용 MongoDB에 저장한다.
-`WEB_STATE_MONGO_URI`를 지정하고 `compose.state.yml`을 함께 실행한다.
+`WEB_STATE_MONGO_URI`를 지정하고 `mongo/compose.state.yml`을 함께 실행한다.
 QA DB 및 원본·분석 결과 DB와 계정/DB를 공유하지 않는다.
 MongoDB replica set 트랜잭션으로 누적량 확인, 구매 기록, 성공 이벤트 outbox를 함께 확정한다.
 트랜잭션의 첫 guard 쓰기는 여러 웹 프로세스의 원장 변경을 직렬화한다.

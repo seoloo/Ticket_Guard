@@ -37,19 +37,19 @@ Live Run 시험 계정 · 초기화(`.env` 네 줄)와 시스템 MongoDB 먼저 
 전체 실행 (처음 · 예매 웹 등이 꺼져 있을 때)
 
 ```bash
-docker compose -f compose.yml -f compose.gateway.yml -f qa/compose.qa-db.yml -f qa/compose.qa-live.yml up -d --build
+docker compose -f compose.yml -f gateway/compose.gateway.yml -f qa/compose.qa-db.yml -f qa/compose.qa-live.yml up -d --build
 ```
 
 QA 대시보드만 다시 빌드 (QA 코드를 받거나 고친 뒤 · 예매 웹 데이터 유지)
 
 ```bash
-docker compose -f compose.yml -f compose.gateway.yml -f qa/compose.qa-db.yml -f qa/compose.qa-live.yml up -d --build --no-deps qa-dashboard
+docker compose -f compose.yml -f gateway/compose.gateway.yml -f qa/compose.qa-db.yml -f qa/compose.qa-live.yml up -d --build --no-deps qa-dashboard
 ```
 
 내리기
 
 ```bash
-docker compose -f compose.yml -f compose.gateway.yml -f qa/compose.qa-db.yml -f qa/compose.qa-live.yml down
+docker compose -f compose.yml -f gateway/compose.gateway.yml -f qa/compose.qa-db.yml -f qa/compose.qa-live.yml down
 ```
 
 - **`-f qa/compose.qa-db.yml`을 항상 같이 붙여요.** 빼고 띄우면 QA 대시보드가 QA DB 주소를 못 받아서 "QA DB = MongoDB" 오류로 시작하지 않아요.

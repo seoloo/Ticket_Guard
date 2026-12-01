@@ -121,10 +121,10 @@ reader가 없는 설치에서는 reader 검사를 실행하지 않는다.
 `--no-deps`는 중지된 의존 서비스를 시작하지 않는다.
 
 ```powershell
-docker compose --env-file .env -f compose.yml -f compose.gateway.yml -f qa/compose.qa-db.yml build admin-dashboard
-docker compose --env-file .env -f compose.yml -f compose.gateway.yml -f qa/compose.qa-db.yml up -d --no-deps admin-dashboard
-docker compose --env-file .env -f compose.yml -f compose.gateway.yml -f qa/compose.qa-db.yml exec -T gateway nginx -t
-docker compose --env-file .env -f compose.yml -f compose.gateway.yml -f qa/compose.qa-db.yml exec -T gateway nginx -s reload
+docker compose --env-file .env -f compose.yml -f gateway/compose.gateway.yml -f qa/compose.qa-db.yml build admin-dashboard
+docker compose --env-file .env -f compose.yml -f gateway/compose.gateway.yml -f qa/compose.qa-db.yml up -d --no-deps admin-dashboard
+docker compose --env-file .env -f compose.yml -f gateway/compose.gateway.yml -f qa/compose.qa-db.yml exec -T gateway nginx -t
+docker compose --env-file .env -f compose.yml -f gateway/compose.gateway.yml -f qa/compose.qa-db.yml exec -T gateway nginx -s reload
 ```
 
 ### 선택적 읽기 계정

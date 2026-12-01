@@ -66,8 +66,9 @@ class BootstrapTests(unittest.TestCase):
         override = directory / "override.json"
         override.write_text(json.dumps({"services": {service: {
             "ports": [f"127.0.0.1::{internal_port}"], "restart": "no"}}}), encoding="utf-8")
-        command = ["docker", "compose", "--project-directory", str(ROOT), "--env-file", str(env_file),
-                   "-p", project, "-f", str(ROOT / ("compose.raw.yml" if raw else "compose.yml")),
+        compose_file = ROOT / ("raw_consumer/compose.raw.yml" if raw else "compose.yml")
+        command = ["docker", "compose", "--project-directory", str(compose_file.parent), "--env-file", str(env_file),
+                   "-p", project, "-f", str(compose_file),
                    "-f", str(override)]
         if not raw:
             command += ["--profile", "mongo"]
@@ -264,8 +265,8 @@ class BootstrapTests(unittest.TestCase):
         env_file = directory / "test.env"
         env_file.write_text("\n".join(f"{key}={value}" for key, value in settings.items()), encoding="utf-8")
         command = ["docker", "compose", "--project-directory", str(ROOT), "--env-file", str(env_file), "-p", project]
-        for file in ("compose.yml", "compose.gateway.yml", "qa/compose.qa-db.yml", "qa/compose.qa-live.yml",
-                     "compose.qa-db-access.yml"):
+        for file in ("compose.yml", "gateway/compose.gateway.yml", "qa/compose.qa-db.yml", "qa/compose.qa-live.yml",
+                     "mongo/compose.qa-db-access.yml"):
             command += ["-f", str(ROOT / file)]
         self.projects.append(command)
         config = json.loads(self.command(command + ["config", "--format", "json"]).stdout)

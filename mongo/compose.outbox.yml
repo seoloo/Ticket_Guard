@@ -1,4 +1,4 @@
-# Add after compose.state.yml. No new port, database, or deployment action.
+# Add after mongo/compose.state.yml. No new port, database, or deployment action.
 services:
   web:
     depends_on:

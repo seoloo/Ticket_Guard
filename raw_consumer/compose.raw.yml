@@ -3,7 +3,7 @@
 name: ticket-guard-raw
 services:
   raw-consumer:
-    build: ./raw_consumer
+    build: .
     environment:
       RAW_SOURCE_ID: ${RAW_SOURCE_ID:?Set RAW_SOURCE_ID}
       RAW_KAFKA_BOOTSTRAP_SERVERS: ${RAW_KAFKA_BOOTSTRAP_SERVERS:-kafka:9092}
@@ -41,13 +41,13 @@ services:
     volumes:
       - raw-mongo-data:/data/db
       - raw-mongo-config:/data/configdb
-      - ./raw_consumer/mongo/init.js:/docker-entrypoint-initdb.d/10-raw.js:ro
-      - ./raw_consumer/mongo/healthcheck.js:/opt/raw/healthcheck.js:ro
-      - ./raw_consumer/mongo/verify.js:/opt/raw/verify.js:ro
-      - ./raw_consumer/mongo/setup.js:/opt/raw/setup.js:ro
-      - ./raw_consumer/mongo/setup-writer.js:/opt/raw/setup-writer.js:ro
-      - ./raw_consumer/mongo/setup-reader.js:/opt/raw/setup-reader.js:ro
-      - ./raw_consumer/mongo/start.sh:/opt/raw/start.sh:ro
+      - ./mongo/init.js:/docker-entrypoint-initdb.d/10-raw.js:ro
+      - ./mongo/healthcheck.js:/opt/raw/healthcheck.js:ro
+      - ./mongo/verify.js:/opt/raw/verify.js:ro
+      - ./mongo/setup.js:/opt/raw/setup.js:ro
+      - ./mongo/setup-writer.js:/opt/raw/setup-writer.js:ro
+      - ./mongo/setup-reader.js:/opt/raw/setup-reader.js:ro
+      - ./mongo/start.sh:/opt/raw/start.sh:ro
     healthcheck:
       test: [CMD, mongosh, --quiet, --norc, --port, '27020', /opt/raw/healthcheck.js]
       interval: 10s

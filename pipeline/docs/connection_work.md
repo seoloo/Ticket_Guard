@@ -19,7 +19,7 @@
 3. DB 준비는 기본 사전 검사다. 실제 생성이 필요할 때만 `FLOW_APPLY_SETUP=1`로 바꿔 명시 실행한다. 기존 계정·권한·뷰가 다르면 수정하지 않고 실패한다. 기본 검사에서도 관리자 인증이 필요하다.
 
 ```powershell
-docker compose --env-file .env.flow -p ticket-guard-flow-setup -f compose.flow.setup.yml run --rm flow-db-setup
+docker compose --env-file .env.flow -p ticket-guard-flow-setup -f pipeline/compose.flow.setup.yml run --rm flow-db-setup
 ```
 
 기존 공개 뷰의 정의가 이전 코드와 다르면 자동 교체하지 않는다. 두 정의를 비교해 별도의 명시적인 변경 작업으로 준비해야 한다. 이 스크립트는 기존 계정 비밀번호를 재설정하지 않는다. 원본 읽기 계정은 원본 DB의 기존 준비 절차에서 설정한다.
@@ -27,8 +27,8 @@ docker compose --env-file .env.flow -p ticket-guard-flow-setup -f compose.flow.s
 4. 빌드와 읽기 전용 연결 검사를 실행한다.
 
 ```powershell
-docker compose --env-file .env.flow -p ticket-guard-flow -f compose.flow.yml build flow
-docker compose --env-file .env.flow -p ticket-guard-flow -f compose.flow.yml run --rm --entrypoint python3 flow -m tools.flow_preflight
+docker compose --env-file .env.flow -p ticket-guard-flow -f pipeline/compose.flow.yml build flow
+docker compose --env-file .env.flow -p ticket-guard-flow -f pipeline/compose.flow.yml run --rm --entrypoint python3 flow -m tools.flow_preflight
 ```
 
 기존 관리자 URI가 검사 프로세스에 전달된 경우 공개 뷰 조회도 검사한다. 지표 DB 이름만 비교하므로 호스트 별칭이 같은 서버인지도 별도로 확인해야 한다. 관리자 계정에는 원본·내부 컬렉션 접근을 부여하지 않는다. 사전 검사는 쓰기 권한 검증이나 실제 지표 공개를 대신하지 않는다.
@@ -36,8 +36,8 @@ docker compose --env-file .env.flow -p ticket-guard-flow -f compose.flow.yml run
 5. 기존 Kafka·원본 DB·원본 적재기가 정상이며 같은 Spark 그룹의 다른 작업이 없는지 확인한 뒤 실행한다.
 
 ```powershell
-docker compose --env-file .env.flow -p ticket-guard-flow -f compose.flow.yml up -d flow
-docker compose --env-file .env.flow -p ticket-guard-flow -f compose.flow.yml logs --tail 50 flow
+docker compose --env-file .env.flow -p ticket-guard-flow -f pipeline/compose.flow.yml up -d flow
+docker compose --env-file .env.flow -p ticket-guard-flow -f pipeline/compose.flow.yml logs --tail 50 flow
 ```
 
 `flow` 전용 이미지는 `ticket-guard-user-flow:dev`이다. 기존 적재 이미지 이름을 덮어쓰지 않는다. 기본 시작 위치는 earliest다. 보존 범위 밖의 과거 이벤트는 공개를 멈추지 않고 건너뛰며 `flow_health.skipped.late`에 건수를 남긴다. 오프셋을 latest로 바꿔 누락을 숨기지 않는다.

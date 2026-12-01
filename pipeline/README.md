@@ -39,7 +39,7 @@ pipeline/
    └─ validation.md
 ```
 
-실행 진입점과 Docker 빌드 위치는 유지한다. 저장소 루트의 `compose.yml`은 기존 적재, `compose.flow.yml`은 사용자 흐름 처리에 사용한다. 체크포인트와 DB의 데이터 경로는 이번 정리로 변경하지 않는다.
+실행 진입점과 Docker 빌드 위치는 유지한다. 저장소 루트의 `compose.yml`은 기존 적재, `pipeline/compose.flow.yml`은 사용자 흐름 처리에 사용한다. 체크포인트와 DB의 데이터 경로는 이번 정리로 변경하지 않는다.
 
 - [사용자 흐름 실행·구현 안내](docs/user_flow.md)
 - [DB 저장·대시보드 조회 형식](docs/contract.md)

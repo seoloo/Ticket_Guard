@@ -33,7 +33,7 @@ flow의 원본 대조는 이 컬렉션도 검색한다. 분류 변경은 별도�
 
 ## 정책과 집계 단위
 
-compose.flow.yml은 EARLY_MONITOR_ENABLED(기본 1), EARLY_MONITOR_SECONDS(기본 3),
+pipeline/compose.flow.yml은 EARLY_MONITOR_ENABLED(기본 1), EARLY_MONITOR_SECONDS(기본 3),
 EARLY_MONITOR_COUNT(기본 10)를 전달한다. 설정은 실행 시 검증하며 환경 파일을 자동 변경하지 않는다.
 새 규칙은 항상 observe 모드다. 웹의 차단·취소·패널티 경로에서 이 결과를 읽지 않는다.
 동일 계정·시도·공연·회차·시뮬레이션의 확정 요청 수신 사건을 대상으로 현재 요청 포함

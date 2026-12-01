@@ -1,5 +1,6 @@
 # [홍석환] 지표 DB 준비의 명시적 실행 연결
 # 기본은 사전 검사만 하며 기존 DB 계정과 뷰를 덮어쓰지 않는다.
+name: ticket-guard-flow-setup
 services:
   flow-db-setup:
     image: mongo:8.0.34
@@ -17,7 +18,7 @@ services:
       FLOW_READER_PASSWORD: ${FLOW_READER_PASSWORD:?지표 읽기 비밀번호 필요}
       FLOW_APPLY_SETUP: ${FLOW_APPLY_SETUP:-0}
     volumes:
-      - ./pipeline/database/flow_permissions.js:/opt/flow/flow_permissions.js:ro
+      - ./database/flow_permissions.js:/opt/flow/flow_permissions.js:ro
     networks: [metrics]
 networks:
   metrics:

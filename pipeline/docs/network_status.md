@@ -15,9 +15,9 @@
 3. 원본 적재가 먼저 동작하는지 확인한 뒤 다음 명령을 실행한다.
 
 ```powershell
-docker compose --env-file .env -p ticket-guard-network -f compose.network.yml config --quiet
-docker compose --env-file .env -p ticket-guard-network -f compose.network.yml up -d --build
-docker compose --env-file .env -p ticket-guard-network -f compose.network.yml logs --tail 50 network-metrics
+docker compose --env-file .env -p ticket-guard-network -f pipeline/compose.network.yml config --quiet
+docker compose --env-file .env -p ticket-guard-network -f pipeline/compose.network.yml up -d --build
+docker compose --env-file .env -p ticket-guard-network -f pipeline/compose.network.yml logs --tail 50 network-metrics
 ```
 
 Spark는 요약·기능별 수치와 시계열을 동일한 버전으로 저장한 뒤 공개 포인터를 교체한다. 원본 불일치나 저장 실패 시 포인터는 이전 버전을 유지한다. 관리자 화면의 카드·차트·표는 이 공개 결과를 같은 버전으로 읽는다. 차트에 수치를 보려면 완료된 5분 구간에 검증된 요청이 있어야 한다.

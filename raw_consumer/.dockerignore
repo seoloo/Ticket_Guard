@@ -2,3 +2,4 @@
 # 로컬 환경 파일과 Python 캐시를 원본 적재 이미지에서 제외한다.
 .env*
 __pycache__
+compose*.yml

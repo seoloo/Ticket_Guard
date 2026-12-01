@@ -71,8 +71,8 @@ Kafka 보존 삭제로 비는 구간도 공개를 멈추지 않는다(`failOnDat
 `configuration/flow.env.example`을 참고해 무시되는 별도 환경 파일을 작성한다. 비밀번호는 주소에 맞게 인코딩한다. 지표 DB는 기존 시스템 DB와 다른 `ticketguard_flow`를 권장한다. 기존 계정·볼륨을 변경하지 않는다.
 
 ```powershell
-docker compose --env-file .env.flow -p ticket-guard-flow -f compose.flow.yml up -d --build
-docker compose --env-file .env.flow -p ticket-guard-flow -f compose.flow.yml logs --tail 50 flow
+docker compose --env-file .env.flow -p ticket-guard-flow -f pipeline/compose.flow.yml up -d --build
+docker compose --env-file .env.flow -p ticket-guard-flow -f pipeline/compose.flow.yml logs --tail 50 flow
 ```
 
 실행 전 기존 Kafka, 원본 DB, 지표 DB의 네트워크 이름을 확인한다. 동시에 기존 Spark 작업과 같은 그룹을 사용하지 않는다. 새로운 그룹이 필요하면 명시적으로 설정하되 기존 원본 그룹은 변경하지 않는다.

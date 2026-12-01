@@ -96,9 +96,9 @@ Kafka·토픽·공용 네트워크는 적재기를 실행하기 전에 준비한
 없는 컬렉션·인덱스를 적용한다. 기존 계정·문서·raw_events 인덱스는 변경하지 않는다.
 
 ```powershell
-docker compose --env-file .env -f compose.raw.yml -f compose.raw.local.yml up -d --no-deps --wait mongo-raw
-docker compose --env-file .env -f compose.raw.yml exec -T mongo-raw mongosh --quiet --norc --port 27020 /opt/raw/setup.js
-docker compose --env-file .env -f compose.raw.yml exec -T mongo-raw mongosh --quiet --norc --port 27020 /opt/raw/verify.js
+docker compose --env-file .env -f raw_consumer/compose.raw.yml -f raw_consumer/compose.raw.local.yml up -d --no-deps --wait mongo-raw
+docker compose --env-file .env -f raw_consumer/compose.raw.yml exec -T mongo-raw mongosh --quiet --norc --port 27020 /opt/raw/setup.js
+docker compose --env-file .env -f raw_consumer/compose.raw.yml exec -T mongo-raw mongosh --quiet --norc --port 27020 /opt/raw/verify.js
 ```
 
 writer가 없을 때만 유효한 관리자 인증으로 `/opt/raw/setup-writer.js`를 실행한다.
@@ -112,8 +112,8 @@ root·writer와 다른 이름을 사용한다. 기존 DB에는 위 `up` 명령�
 관리자 인증으로 적용한다. 기본 writer 설치에서는 아래 두 명령을 실행하지 않는다.
 
 ```powershell
-docker compose --env-file .env -f compose.raw.yml exec -T mongo-raw mongosh --quiet --norc --port 27020 /opt/raw/setup-reader.js
-docker compose --env-file .env -f compose.raw.yml exec -T -e RAW_MONGO_VERIFY_ROLE=reader mongo-raw mongosh --quiet --norc --port 27020 /opt/raw/verify.js
+docker compose --env-file .env -f raw_consumer/compose.raw.yml exec -T mongo-raw mongosh --quiet --norc --port 27020 /opt/raw/setup-reader.js
+docker compose --env-file .env -f raw_consumer/compose.raw.yml exec -T -e RAW_MONGO_VERIFY_ROLE=reader mongo-raw mongosh --quiet --norc --port 27020 /opt/raw/verify.js
 ```
 
 QA 자체 DB와 외부 원본 DB 검증은 별개다. QA 전용 원본 DB를 만들지 않는다.
@@ -123,10 +123,10 @@ QA 자체 DB와 외부 원본 DB 검증은 별개다. QA 전용 원본 DB를 만
 ## 실행·조회
 
 ```powershell
-docker compose --env-file .env -f compose.raw.yml ps -a
-docker compose --env-file .env -f compose.raw.yml logs --since 2m raw-consumer
-docker compose --env-file .env -f compose.raw.yml exec -T mongo-raw mongosh --quiet --norc --port 27020 /opt/raw/verify.js
-docker compose --env-file .env -f compose.raw.yml stop raw-consumer
+docker compose --env-file .env -f raw_consumer/compose.raw.yml ps -a
+docker compose --env-file .env -f raw_consumer/compose.raw.yml logs --since 2m raw-consumer
+docker compose --env-file .env -f raw_consumer/compose.raw.yml exec -T mongo-raw mongosh --quiet --norc --port 27020 /opt/raw/verify.js
+docker compose --env-file .env -f raw_consumer/compose.raw.yml stop raw-consumer
 ```
 
 Compass는 `127.0.0.1:27020`, 루트 `.env`의 `RAW_MONGO_WRITER_*`, 인증 DB
@@ -173,8 +173,8 @@ SHA-256이며 현재 Compose 기본값과 실제 .env에 고정한다. 매핑을
 ## 검증
 
 ```powershell
-docker compose --env-file .env -f compose.raw.yml run --rm --no-deps raw-consumer python -m unittest discover -s tests -v
-docker compose --env-file .env -f compose.raw.yml run --rm --no-deps raw-consumer python -m tests.integration.routing
+docker compose --env-file .env -f raw_consumer/compose.raw.yml run --rm --no-deps raw-consumer python -m unittest discover -s tests -v
+docker compose --env-file .env -f raw_consumer/compose.raw.yml run --rm --no-deps raw-consumer python -m tests.integration.routing
 ```
 
 integration은 독립 UUID 테스트 토픽/그룹만 사용하고 테스트 source로 문서를 남긴다.

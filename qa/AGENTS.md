@@ -70,16 +70,16 @@ main ← develop ← qa   (qa/ 만)
   | `qa-dashboard` 컨테이너 안 8000 | QA 대시보드 | X |
 
   - 관리자로 로그인하면 Django가 `/qa/`로 보내요. 팀 입구가 Django `/auth/check-admin/`에 물어보고, 관리자일 때만 `X-Admin-User` 헤더를 붙여 QA로 넘겨요. 브라우저가 보낸 같은 헤더는 팀 입구가 지워요.
-  - QA 대시보드는 **팀 compose(`compose.gateway.yml`)의 `qa-dashboard` 컨테이너로만** 띄워요. 내 PC 포트를 따로 열지 않아요. 화면 확인: `127.0.0.1:8000`에서 관리자로 로그인.
+  - QA 대시보드는 **팀 compose(`gateway/compose.gateway.yml`)의 `qa-dashboard` 컨테이너로만** 띄워요. 내 PC 포트를 따로 열지 않아요. 화면 확인: `127.0.0.1:8000`에서 관리자로 로그인.
   - 컨테이너는 서로 포트 공간이 달라서 `web`과 `qa-dashboard`가 둘 다 안쪽 8000을 써도 충돌하지 않아요.
   - `TICKET_GUARD_QA_SYSTEM_BASE_URL`(컨테이너 안에서는 `http://web:8000`)은 시험 대상 주소예요.
 - **팀 DB 포트 (2026-11-06 main 기준)**: 전부 `127.0.0.1`만 · 필요할 때만 여는 별도 파일(`*.local.yml`)
 
   | 내 PC 포트 | 무엇 | 담당 · 파일 |
   |---|---|---|
-  | 8000 | 팀 입구 | 공통 · `compose.gateway.yml` |
+  | 8000 | 팀 입구 | 공통 · `gateway/compose.gateway.yml` |
   | 27017 | 시스템 MongoDB (`MONGO_HOST_PORT`) | db · `mongo/compose.local.yml` |
-  | 27020 | 원본 MongoDB (`ticketguard_raw`) | db · `compose.raw.local.yml` |
+  | 27020 | 원본 MongoDB (`ticketguard_raw`) | db · `raw_consumer/compose.raw.local.yml` |
   | 27021 | QA DB MongoDB (`QA_MONGO_HOST_PORT`) · 컨테이너 안 27017 · QA 전용 인스턴스 | qa · `qa/compose.qa-db.local.yml` |
 - **커밋 제목**: `[QA] 무엇을 했는지` (예: `[QA] add fake verdict api`)
 - **PR 체크리스트**

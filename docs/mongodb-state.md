@@ -1,7 +1,7 @@
 # MongoDB 상태 저장 설정
 
 웹 로그인 세션·예매 상태·정책 기록과 파이프라인의 복구 상태는
-`compose.state.yml`의 `mongo-state`에 저장한다. QA DB와 원본·집계 DB는
+`mongo/compose.state.yml`의 `mongo-state`에 저장한다. QA DB와 원본·집계 DB는
 기존 인스턴스와 연결을 유지한다.
 
 ## 로컬 환경변수
@@ -26,13 +26,13 @@ PIPELINE_STATE_MONGO_URI=mongodb://pipeline_state:CHANGE_ME_PIPELINE@mongo-state
 
 ## 웹·대시보드 실행
 
-저장소 루트에서 기존 게이트웨이·QA 구성에 `compose.state.yml`을 추가한다.
+저장소 루트에서 기존 게이트웨이·QA 구성에 `mongo/compose.state.yml`을 추가한다.
 관리자 대시보드가 사용하는 기존 시스템 MongoDB 네트워크도 실행되어 있어야 한다.
 
 ```powershell
-docker compose --env-file .env -f compose.yml -f compose.state.yml -f compose.gateway.yml -f qa/compose.qa-db.yml config --quiet
-docker compose --env-file .env -f compose.yml -f compose.state.yml -f compose.gateway.yml -f qa/compose.qa-db.yml up -d --build --wait
-docker compose --env-file .env -f compose.yml -f compose.state.yml -f compose.gateway.yml -f qa/compose.qa-db.yml ps -a
+docker compose --env-file .env -f compose.yml -f mongo/compose.state.yml -f gateway/compose.gateway.yml -f qa/compose.qa-db.yml config --quiet
+docker compose --env-file .env -f compose.yml -f mongo/compose.state.yml -f gateway/compose.gateway.yml -f qa/compose.qa-db.yml up -d --build --wait
+docker compose --env-file .env -f compose.yml -f mongo/compose.state.yml -f gateway/compose.gateway.yml -f qa/compose.qa-db.yml ps -a
 ```
 
 `state-init`가 복제 세트의 primary 선출을 기다리고 DB별 계정을 준비한 뒤 웹이
@@ -49,7 +49,7 @@ docker compose --env-file .env -f compose.yml -f compose.state.yml -f compose.ga
 `/qa/`, `/admin/` 화면도 확인한다. `WEB_STATE_MONGO_URI` 누락은 Compose
 구성 검사에서 실패하며, 연결·권한 오류는 상태 저장소 로그와 함께 점검한다.
 
-테스트는 운영 상태 DB와 분리한다. 웹 테스트에는 `compose.state-test.yml`의
+테스트는 운영 상태 DB와 분리한다. 웹 테스트에는 `mongo/compose.state-test.yml`의
 임시 MongoDB 복제 세트와 `TEST_MONGO_URI`를 사용하며, 상태 저장 테스트는
 임시 DB를 생성·삭제한다. 웹·QA·운영 DB 주소를 테스트 주소로 사용하지 않는다.
 
@@ -73,5 +73,5 @@ docker compose --env-file .env -f compose.yml -f compose.state.yml -f compose.ga
 Kafka 장애 후 대기 이벤트는 기존 명령으로 재전송할 수 있다.
 
 ```powershell
-docker compose --env-file .env -f compose.yml -f compose.state.yml -f compose.gateway.yml -f qa/compose.qa-db.yml exec -T web python manage.py drain_prevention_outbox
+docker compose --env-file .env -f compose.yml -f mongo/compose.state.yml -f gateway/compose.gateway.yml -f qa/compose.qa-db.yml exec -T web python manage.py drain_prevention_outbox
 ```

@@ -76,5 +76,5 @@ node tests/booking-inventory.cjs
 python manage.py test web -v 1
 ```
 
-MongoDB는 `compose.state-test.yml`의 격리 복제 세트를 사용한다.
+MongoDB는 `mongo/compose.state-test.yml`의 격리 복제 세트를 사용한다.
 테스트 주소에 운영·QA DB를 지정하지 않는다.

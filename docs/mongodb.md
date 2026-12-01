@@ -45,7 +45,7 @@ QA 자체 DB 저장과 외부 시스템·원본 DB 검증은 구분한다.
 - 네트워크: `TICKET_GUARD_ADMIN_MONGO_NETWORK`, `TICKET_GUARD_QA_RAW_MONGO_NETWORK`
 
 URI의 자격 증명은 URL 인코딩하고 DB별 내부 호스트·포트를 명확히 지정한다.
-`qa/compose.qa-live.yml` 뒤에 `compose.qa-db-access.yml`을 마지막에 추가해야 검사
+`qa/compose.qa-live.yml` 뒤에 `mongo/compose.qa-db-access.yml`을 마지막에 추가해야 검사
 스크립트도 마운트된다. 연결 파일 없이 검사 경로를 실행하면 파일 없음 오류가 발생한다.
 출처 문서가 없다는 안내는 빈 DB와 출처 불일치를 별도로 확인해야 한다는 뜻이다.
 
