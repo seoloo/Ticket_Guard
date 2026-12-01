@@ -1,9 +1,8 @@
 """원본 대조 후 최소 관측 저장과 검증 버전 공개. 부분 실패는 새 공개를 보류한다."""
-import hashlib
 import json
 from datetime import datetime, timezone
 
-from bson import BSON
+from publication import content_version, exceeds_document_limit, stage_version
 
 from .events import scope
 from .metrics import (EVALUATION_WINDOW, GRACE, MAX_OBSERVATIONS,
@@ -58,7 +57,7 @@ def validate(document):
             raise ValueError('Stage detection list mismatch')
         if len(metric['cases']) > 200:
             raise ValueError('Stage detection list capacity exceeded')
-    if len(BSON.encode(document)) > 8*1024*1024:
+    if exceeds_document_limit(document):
         raise ValueError('Observation publication capacity exceeded')
 
 
@@ -110,12 +109,11 @@ def refresh(database, now, policy=None, *, allow_recovery=False):
         payload = dict(contractVersion=1, asOf=now, ruleVersion=policy.version(),
                        scopes=documents, inputCount=len(rows),
                        ranges=sorted({json.dumps(r['origin'], sort_keys=True) for r in rows}))
-        version = hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
+        version = content_version(payload)
         wrapper = dict(_id=version, version=version, data=payload, publishedAt=utc(now))
-        if len(BSON.encode(wrapper)) > 8*1024*1024:
+        if exceeds_document_limit(wrapper):
             raise ValueError('Observation version capacity exceeded')
-        database.early_versions.update_one({'_id': version}, {'$setOnInsert': wrapper,
-                                                            '$unset': {'expiresAt': ''}}, upsert=True)
+        stage_version(database.early_versions, wrapper)
         # 모든 범위·카드·시계열이 하나의 불변 버전으로 준비된 뒤 포인터를 교체한다.
         database.early_public.replace_one({'_id': 'pipeline'},
             {'_id': 'pipeline', 'version': version, 'asOf': now}, upsert=True)

@@ -13,7 +13,6 @@ from pymongo.database import Database
 from ticket_guard_qa.answer_key.answer_key_repository import AnswerKeyRepository
 from ticket_guard_qa.domain.enums import RunStatus, SuiteOutcome, TargetKind
 from ticket_guard_qa.domain.models import LiveMetrics, RunConfig, RunSummary, SuiteResult
-from ticket_guard_qa.domain.pass_criteria import evaluate_pass_criteria
 from ticket_guard_qa.macro_bots.bot_profile_store import BotProfileStore
 from ticket_guard_qa.macro_bots.browser_capture import CAPTURE_FOLDER_NAME
 from ticket_guard_qa.qa_database.archive_export import find_published_bot_versions, find_published_versions_in_use
@@ -22,12 +21,14 @@ from ticket_guard_qa.reports.json_report import write_json_report
 from ticket_guard_qa.settings import Settings
 from ticket_guard_qa.system_targets.target_factory import build_system_target
 from ticket_guard_qa.system_targets.target_interfaces import SystemTarget
-from ticket_guard_qa.test_runs.run_cancellation import RunCancelledError, bind_cancel_event
+from ticket_guard_qa.test_runs.run_cancellation import bind_cancel_event
 from ticket_guard_qa.test_runs.run_estimate import HISTORY_RUN_LIMIT, VERDICT_READING_SUITE_NAMES, RunEstimate, estimate_live_run
+from ticket_guard_qa.test_runs.run_executor import decide_run_status as decide_run_status
+from ticket_guard_qa.test_runs.run_executor import evaluate_run, execute_suites
+from ticket_guard_qa.test_runs.run_executor import run_one_suite as run_one_suite
 from ticket_guard_qa.test_runs.run_progress_stream import RunProgressStream
 from ticket_guard_qa.test_runs.run_repository import RunRepository
-from ticket_guard_qa.test_suites.suite_interface import QaSuite, SuiteContext
-from ticket_guard_qa.test_suites.suite_registry import get_suite
+from ticket_guard_qa.test_suites.suite_interface import SuiteContext
 
 logger = logging.getLogger(__name__)
 
@@ -52,32 +53,6 @@ class RunRestartError(Exception):
 
 def create_run_id(started_at: datetime) -> str:
     return f"run-{started_at:%Y%m%d-%H%M%S}-{secrets.token_hex(2)}"
-
-
-def decide_run_status(summary: RunSummary, is_cancelled: bool) -> RunStatus:
-    if is_cancelled:
-        return RunStatus.CANCELLED
-    suite_outcomes = {result.outcome for result in summary.suite_results}
-    if SuiteOutcome.ERROR in suite_outcomes:
-        return RunStatus.ERROR
-    has_failed_criterion = any(result.is_passed is False for result in summary.criterion_results)
-    if SuiteOutcome.FAILED in suite_outcomes or has_failed_criterion:
-        return RunStatus.FAILED
-    return RunStatus.PASSED
-
-
-def run_one_suite(suite: QaSuite, context: SuiteContext) -> SuiteResult:
-    """실제 소요 시간 기록 · 다음 Live Run 예상 시간 보정"""
-    started_at = time.monotonic()
-    try:
-        result = suite.run(context)
-    except NotImplementedError as error:
-        result = SuiteResult(suite.suite_name, SuiteOutcome.SKIPPED, message=str(error))  # 실패 아님
-    except RunCancelledError:
-        result = SuiteResult(suite.suite_name, SuiteOutcome.SKIPPED, message="Run 중지로 중단")  # Run 상태 = CANCELLED
-    except Exception as error:  # noqa: BLE001 · 한 묶음 오류가 실행 전체를 멈추지 않게
-        result = SuiteResult(suite.suite_name, SuiteOutcome.ERROR, message=f"{type(error).__name__}: {error}")
-    return replace(result, duration_sec=round(time.monotonic() - started_at, 1))
 
 
 class RunService:
@@ -235,14 +210,20 @@ class RunService:
                 write_report(summary, self.settings.report_output_dir)
             except Exception:  # noqa: BLE001 · 보고서 실패는 Run 결과를 바꾸지 않음
                 logger.exception("보고서 저장 실패 · run %s", summary.run_id)
-        self.progress_stream.publish(
-            summary.run_id, f"Run 종료 · {summary.status.value}", is_finished=True, final_status=summary.status.value
-        )
-        self._release_run(summary.run_id)
+        try:
+            self.progress_stream.publish(
+                summary.run_id, f"Run 종료 · {summary.status.value}", is_finished=True, final_status=summary.status.value
+            )
+        finally:
+            self._release_run(summary.run_id)
 
     def _execute(self, run_id: str, run_config: RunConfig, started_at: datetime) -> RunSummary:
         summary = RunSummary(run_id, run_config, RunStatus.RUNNING, started_at)
         estimate = self._active_estimate
+
+        def is_cancelled() -> bool:
+            return self.is_cancel_requested(run_id)
+
         bind_cancel_event(self._cancel_event)  # 이 스레드의 Suite가 중지 신호를 봄
         try:
             context = SuiteContext(
@@ -276,20 +257,11 @@ class RunService:
                     args=(run_id, context.system_target, window_sec, suites_finished, True), daemon=True,
                 ).start()
             try:
-                for suite_name in run_config.suite_names:
-                    if run_id in self._cancel_requested_run_ids:
-                        break
-                    suite = get_suite(suite_name)
-                    self.progress_stream.publish(run_id, f"{suite.title} 시작", suite_name=suite.suite_name)
-                    summary.suite_results.append(run_one_suite(suite, context))
+                execute_suites(context, summary.suite_results, is_cancelled)
             finally:
                 suites_finished.set()
 
-            measured_metrics = {
-                name: value for result in summary.suite_results for name, value in result.metrics.items()
-            }
-            summary.criterion_results = evaluate_pass_criteria(measured_metrics)
-            summary.status = decide_run_status(summary, run_id in self._cancel_requested_run_ids)
+            evaluate_run(summary, is_cancelled)
         except Exception as error:  # noqa: BLE001 · 대상 연결 실패 등
             summary.status = RunStatus.ERROR
             summary.suite_results.append(SuiteResult("run", SuiteOutcome.ERROR, message=str(error)))

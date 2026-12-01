@@ -1,0 +1,117 @@
+
+  {% include "components/progress.html" %}
+  <div class="section-heading">
+    <div>
+      <span class="eyebrow">MAKE IT YOUR MOMENT</span>
+      <h1>
+        {% if show.kind == "reserved" %}원하는 좌석을 선택해 주세요{% else %}관람
+          인원을 선택해 주세요{% endif %}
+      </h1>
+      <p class="muted">{{ show.title }} · {{ show.date }} ({{ show.weekday }}) {{ show.time }}</p>
+    </div>
+    <button class="text-button" id="cancel-booking">예매 진행 취소</button>
+  </div>
+  {% include "components/connection.html" %}
+  <div class="selection-layout">
+    <section class="card selection-main">
+      {% if show.kind == "reserved" %}
+        <div class="map-title">
+          <h2>좌석 선택</h2>
+          <span class="tag">최대 4석</span>
+        </div>
+        <div class="stage">STAGE <small>무대</small></div>
+        <p class="seat-hint">원하는 좌석을 선택하세요. 좌석도는 가로로 스크롤할 수 있어요.</p>
+        <div class="seat-scroll" tabindex="0" aria-label="좌석도 스크롤 영역">
+          <div class="seat-map">
+            <div class="seat-row headings">
+              <span></span>{% for seat in rows.0.seats %}<span {% if forloop.counter == 6 %}class="aisle"{% endif %}>{{ seat.number }}</span>{% endfor %}
+            </div>
+            {% for row in rows %}
+              <div class="seat-row">
+                <b>{{ row.label }}</b>{% for seat in row.seats %}<button type="button"
+                                                                         class="seat {% if seat.sold %}sold{% endif %} {% if forloop.counter == 6 %}aisle{% endif %}"
+                                                                         data-seat="{{ seat.id }}"
+                                                                         aria-label="{{ row.label }}열 {{ seat.number }}번 {% if seat.sold %}판매 완료{% else %}선택 가능{% endif %}"
+                                                                         aria-pressed="false"
+                                                                         {% if seat.sold %}disabled{% endif %}>
+                {% if seat.sold %}×{% endif %}</button>{% endfor %}
+              </div>
+      {% endfor %}
+    </div>
+  </div>
+  <div class="seat-legend">
+    <span><i></i>선택 가능</span><span><i class="chosen">✓</i>선택됨</span><span><i class="sold">×</i>판매 완료</span>
+  </div>
+{% else %}
+  <div class="general-selection">
+    {% include "components/poster.html" %}
+    <div>
+      <span class="category">자유석</span>
+      <h2>{{ show.title }}</h2>
+      <p class="muted">공연장 내 자유롭게 관람하는 티켓이에요.</p>
+      <p class="stock">
+        현재 잔여 수량 <strong id="remaining">{{ remaining }}</strong>명
+      </p>
+      <label class="quantity-label" for="quantity-value">관람 인원</label>
+      <div class="quantity-control">
+        <button id="quantity-minus" aria-label="인원 줄이기" disabled>−</button><output id="quantity-value"
+                         aria-live="polite">1</output><span>명</span><button id="quantity-plus"
+                                                                            aria-label="인원 늘리기">+</button>
+      </div>
+      <p class="fine-print">1~4명 중 잔여 수량 이내로 선택해 주세요.</p>
+    </div>
+  </div>
+{% endif %}
+<div class="notice-box inline-note">ⓘ 선택한 좌석과 수량은 예매 확정 전까지 확보되지 않아요.</div>
+<p id="selection-error"
+   class="field-error"
+   role="alert"
+   tabindex="-1"
+   hidden></p>
+</section>
+<aside class="booking-panel card selection-summary">
+  <h2>예매 요약</h2>
+  <div class="summary-show">
+    {% include "components/poster.html" %}
+    <div>
+      <h3>{{ show.title }}</h3>
+      <p>
+        {{ show.date }} ({{ show.weekday }})
+        <br />
+        {{ show.time }}
+      </p>
+      <p>{{ show.venue }}</p>
+    </div>
+  </div>
+  <dl class="info-list">
+    <div>
+      <dt>좌석 유형</dt>
+      <dd>
+        {{ show.kind_label }}
+      </dd>
+    </div>
+    <div>
+      <dt>선택 내역</dt>
+      <dd id="selected-label">
+        {% if show.kind == "reserved" %}좌석을 선택해 주세요{% else %}자유석
+          1명{% endif %}
+      </dd>
+    </div>
+    <div>
+      <dt>수량</dt>
+      <dd>
+        <span id="selected-count">{% if show.kind == "reserved" %}0{% else %}1{% endif %}</span>매
+      </dd>
+    </div>
+  </dl>
+  <div class="confirm-bar">
+    <div class="total">
+      <span>총금액</span><strong id="total-amount">{% if show.kind == "reserved" %}0{% else %}35,000{% endif %}<small>원</small></strong>
+    </div>
+    <button id="confirm-booking"
+            class="button full"
+            {% if show.kind == "reserved" %}disabled{% endif %}>예매 확정 →</button>
+  </div>
+  <p class="fine-print">확정 시점에 좌석과 잔여 수량을 다시 확인해요.</p>
+</aside>
+</div>

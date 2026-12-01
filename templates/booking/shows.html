@@ -1,0 +1,146 @@
+{% load static %}
+  <div class="shows-search-row">
+    <form class="search-form" method="get">
+      <label for="search" class="sr-only">공연명이나 장소 검색</label>
+      <span aria-hidden="true">⌕</span>
+      <input type="search"
+             id="search"
+             name="q"
+             value="{{ query }}"
+             placeholder="공연명이나 장소를 검색해 보세요"
+             maxlength="100" />
+      <input type="hidden" name="genre" value="{{ genre }}" />
+      <button type="submit" aria-label="검색">→</button>
+    </form>
+    {% if not user %}
+    <nav class="shows-account-links" aria-label="계정 메뉴">
+      <a href="/login/">로그인</a>
+      <a href="/signup/">회원가입</a>
+    </nav>
+    {% endif %}
+  </div>
+  <div class="featured-layout"><section class="hero" id="featured-hero"><div class="hero-blur" aria-hidden="true"></div><div class="hero-art" aria-hidden="true"></div>
+    <div class="hero-content">
+      <div class="eyebrow light">YOUR NEXT LIVE MOMENT</div>
+      <h1 id="hero-title">당신의 다음 무대를<br />찾아보세요<span class="hero-dot">.</span></h1>
+      <p id="hero-tagline">음악이 시작되는 곳, 티켓가드</p>
+      <div class="hero-show-detail" id="hero-show-detail" hidden><span id="hero-show-meta"></span><p id="hero-show-description"></p></div>
+    </div>
+    <span class="hero-counter">01 <i></i> 02</span><a id="featured-mobile-link" class="hero-mobile-link" hidden></a>
+  </section>
+  <aside class="featured-shows" aria-label="추천 공연">
+    {% for featured in featured_shows %}
+      <div class="featured-show-card"
+           style="--card-image:url('{% static 'images/' %}{{ featured.poster }}')"
+           data-hero-title="{{ featured.title }}"
+           data-hero-tagline="{{ featured.tagline }}"
+           data-hero-description="{{ featured.description }}"
+           data-hero-meta="{{ featured.date }} · {{ featured.venue }}"
+           data-hero-image="{% static 'images/' %}{{ featured.poster }}">
+        <button class="featured-card-trigger" type="button" aria-label="{{ featured.title }} 미리보기">
+          <span>{{ featured.title }}</span>
+        </button>
+        <a class="featured-card-expansion" href="/detail/{{ featured.id }}/" aria-label="{{ featured.title }} 공연 상세 보기">
+          <img class="featured-expanded-art" src="{% static 'images/' %}{{ featured.poster }}" alt="" />
+          <div class="featured-expanded-content">
+            <div class="eyebrow light">FEATURED PERFORMANCE</div>
+            <h2>{{ featured.title }}</h2>
+            <p>{{ featured.tagline }}</p>
+            <div class="featured-expanded-detail">
+              <strong>{{ featured.date }} · {{ featured.venue }}</strong>
+              <p>{{ featured.description }}</p>
+            </div>
+          </div>
+        </a>
+      </div>
+    {% endfor %}
+  </aside>
+  </div>
+  <div class="section-divider-grid banner-board-divider">
+    <div class="section-divider" role="separator" aria-label="메인 배너와 게시판 구분">----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------</div>
+  </div>
+  {% comment %}공지사항·자유게시판 미리보기 임시 숨김
+  <section class="notice-section" aria-label="게시판">
+    <div class="notice-grid">
+      <section class="board-column" aria-labelledby="notice-heading">
+        <h2 id="notice-heading">공지사항</h2>
+        <div class="board-content card">
+          <ul class="board-list">
+            {% for notice in notices|slice:":5" %}
+              <li>{{ notice.title }}</li>
+            {% empty %}
+              <li class="board-empty">등록된 공지사항이 없습니다.</li>
+            {% endfor %}
+          </ul>
+        </div>
+      </section>
+      <section class="board-column" aria-labelledby="free-board-heading">
+        <h2 id="free-board-heading">자유게시판</h2>
+        <div class="board-content card">
+          <ul class="board-list">
+            {% for post in free_posts|slice:":5" %}
+              <li>{{ post.title }}</li>
+            {% empty %}
+              <li class="board-empty">등록된 게시글이 없습니다.</li>
+            {% endfor %}
+          </ul>
+        </div>
+      </section>
+    </div>
+  </section>
+  <div class="section-divider-grid">
+    <div class="section-divider" role="separator" aria-label="공연 목록과 공지사항 구분">----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------</div>
+  </div>
+  {% endcomment %}
+  <div class="genre-list" aria-label="장르 필터">
+    {% for item in genres %}
+      <a class="chip {% if genre == item %}selected{% endif %}"
+         href="/?q={{ query|urlencode }}&amp;genre={{ item|urlencode }}"
+         data-genre="{{ item }}"
+         {% if genre == item %}aria-current="true"{% endif %}>{{ item }}</a>
+    {% endfor %}
+  </div>
+  <div class="concert-grid">
+    {% for show in shows %}
+      <article class="concert-card">
+        <a class="poster-link"
+           href="/detail/{{ show.id }}/"
+           data-show-link="{{ show.id }}">
+          {% include "components/poster.html" with lazy=True %}
+          <span class="poster-cta">공연 자세히 보기 ↗</span>
+        </a>
+        <div class="concert-info">
+          <div class="concert-labels">
+            <span class="category">{{ show.genre }}</span>
+            <span class="seating-tag">{{ show.kind_label }}</span>
+          </div>
+          <h3>
+            <a href="/detail/{{ show.id }}/">{{ show.title }}</a>
+          </h3>
+          <p>{{ show.date }} ({{ show.weekday }}) {{ show.time }}</p>
+          <p class="venue">{{ show.venue }}</p>
+          <div class="card-bottom">
+            <strong>{{ show.price }}<small>원</small></strong>
+            <a href="/detail/{{ show.id }}/"
+               class="round-arrow"
+               aria-label="{{ show.title }} 상세 보기">↗</a>
+          </div>
+        </div>
+      </article>
+    {% empty %}
+      <section class="empty-state card">
+        <div class="empty-icon">⌕</div>
+        <h2>검색 결과가 없어요</h2>
+        <p>검색어나 필터를 변경하고 다시 찾아보세요.</p>
+        <a class="button outline" href="/">전체 공연 보기</a>
+      </section>
+    {% endfor %}
+  </div>
+  <section class="discovery-note">
+    <span class="note-icon">✦</span>
+    <div>
+      <strong>좋은 공연의 시작, 편안한 예매</strong>
+      <p>공연을 고르고, 원하는 자리를 선택해 보세요.</p>
+    </div>
+    <span class="tag">TICKET GUARD</span>
+  </section>

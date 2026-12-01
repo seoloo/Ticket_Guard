@@ -1,0 +1,35 @@
+
+  {% include "components/progress.html" %}
+  <section class="verify-card card">
+    <div class="security-icon">✓</div>
+    <span class="eyebrow">ONE MORE STEP</span>
+    <h1>보안문자를 입력해 주세요</h1>
+    <p class="muted">
+      아래 이미지에 보이는 문자를 입력하면
+      <br />
+      원하는 좌석을 선택할 수 있어요.
+    </p>
+    {% include "components/connection.html" %}
+    <form id="captcha-form">
+      <div class="captcha-image-wrap">
+        <img id="captcha-image"
+             alt="입력할 보안문자 이미지"
+             width="300"
+             height="94" /><button type="button"
+                                   id="refresh-captcha"
+                                   class="text-button">↻ 문제 바꾸기</button>
+      </div>
+      <label for="captcha-answer">보안문자</label><input id="captcha-answer"
+                                                     autocomplete="off"
+                                                     autocapitalize="characters"
+                                                     spellcheck="false"
+                                                     maxlength="12"
+                                                     placeholder="보이는 문자를 입력해 주세요"
+                                                     required
+                                                     aria-describedby="captcha-help captcha-error" />
+      <p id="captcha-help" class="fine-print">영문 대소문자는 구분하지 않아요. 최대 5회 시도할 수 있어요.</p>
+      <p id="captcha-error" class="field-error" role="alert" hidden></p>
+      <button class="button full" type="submit">확인하고 계속하기 →</button>
+    </form>
+    <button class="text-button cancel-link" id="cancel-booking">예매 진행 취소</button>
+  </section>

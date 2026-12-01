@@ -3,10 +3,9 @@
 [홍석환] 검증 지표 저장과 한 시간 공개 이력 조회
 현재 공개 버전은 만료시키지 않고 재공개한 버전의 이전 만료 예약을 해제한다.
 """
-import hashlib
-import json
-from bson import BSON
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, timezone
+
+from publication import content_version, exceeds_document_limit
 
 
 def utc(seconds):
@@ -22,7 +21,7 @@ def indexes(db):
 
 def publish(db, metrics, ranges, now, scope='all', retention=3600, grace=30):
     content = {'metrics': metrics, 'ranges': ranges, 'scope': scope}
-    version = hashlib.sha256(json.dumps(content, sort_keys=True).encode()).hexdigest()
+    version = content_version(content)
     # 현재 결과는 TTL 없이 유지한다. 이전 공개 버전만 포인터 교체 후 만료시킨다.
     compact = {k: v for k, v in metrics.items() if k not in ('presenceSeries', 'bookingSeries')}
     document = {'_id': version, 'metrics': compact, 'ranges': ranges, 'scope': scope,
@@ -31,7 +30,7 @@ def publish(db, metrics, ranges, now, scope='all', retention=3600, grace=30):
     series = {'_id': series_id, 'scope': scope, 'version': version,
               'at': utc(int(now)), 'publishedAt': utc(now),
               'presence': metrics.get('presenceSeries', []), 'booking': metrics['bookingSeries']}
-    if len(BSON.encode(series)) > 8*1024*1024 or len(BSON.encode(document)) > 8*1024*1024:
+    if exceeds_document_limit(series) or exceeds_document_limit(document):
         raise RuntimeError('공개 문서 용량 제한 초과')
     db.flow_versions.update_one({'_id': version}, {'$setOnInsert': document}, upsert=True)
     db.flow_series.update_one({'_id': series_id}, {'$setOnInsert': series}, upsert=True)

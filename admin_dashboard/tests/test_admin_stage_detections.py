@@ -1,7 +1,7 @@
 """단계별 카드 배치·조회 범위·대상 근거 연결 계약."""
 from html.parser import HTMLParser
+from urllib.parse import parse_qs, urlsplit
 
-import pytest
 from fastapi.testclient import TestClient
 
 from ticket_guard_admin.app import create_admin_dashboard_app
@@ -47,6 +47,7 @@ class Layout(HTMLParser):
         self.connectors=0
         self.metric_buttons=[]
         self.common_details=0
+        self.stage_script_versions=[]
 
     def handle_starttag(self,tag,attributes):
         attributes=dict(attributes)
@@ -61,6 +62,10 @@ class Layout(HTMLParser):
             self.connectors+=1
         if 'data-sd-metric' in attributes:
             self.metric_buttons.append(attributes)
+        if tag == 'script' and 'src' in attributes:
+            asset = urlsplit(attributes['src'])
+            if asset.path.endswith('/admin-static/stage_detections.js'):
+                self.stage_script_versions.append(parse_qs(asset.query).get('v'))
         if attributes.get('id')=='sd-common-detail':
             self.common_details+=1
         if tag not in {'meta','link','input','img','br','hr','source','wbr'}:
@@ -73,9 +78,8 @@ class Layout(HTMLParser):
                 break
 
 
-@pytest.mark.parametrize('path',['/'])
-def test_existing_sections_and_new_stage_cards_coexist_without_collapsing(admin_settings,path):
-    response=TestClient(create_admin_dashboard_app(admin_settings)).get(path,headers={'X-Admin-User':'manager'})
+def test_existing_sections_and_new_stage_cards_coexist_without_collapsing(admin_settings):
+    response=TestClient(create_admin_dashboard_app(admin_settings)).get('/',headers={'X-Admin-User':'manager'})
     assert response.status_code==200
     layout=Layout()
     layout.feed(response.text)
@@ -90,7 +94,8 @@ def test_existing_sections_and_new_stage_cards_coexist_without_collapsing(admin_
     assert layout.common_details==1
     assert all(button['type']=='button' and button['aria-controls']=='sd-common-detail' for button in layout.metric_buttons)
     assert all(not button['data-sd-metric'].startswith('captcha') for button in layout.metric_buttons)
-    assert ('stage_detections.js?v=refresh-1s-v1' if path == '/' else 'stage_detections.js?v=3') in response.text
+    assert len(layout.stage_script_versions) == 1
+    assert layout.stage_script_versions[0]
     for title in ('고유 감지 시도','응답 전 중첩','재요청 시도','다중 페이지 계정',
                   '요청·응답 추이','최근 감지 목록','계정 타임라인','단계별 탐지 현황',
                   '검토 대상','빠른 완료','단시간 복수 구매','한도 초과','계정별 구매 사례'):

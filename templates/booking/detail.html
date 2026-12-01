@@ -1,0 +1,75 @@
+
+  <div class="breadcrumb"><a href="/">공연 찾기</a><span>›</span>공연 상세</div>
+  <section class="detail-layout">
+    <div class="detail-poster">
+      {% include "components/poster.html" %}
+      <div class="poster-caption">{{ show.english }}</div>
+    </div>
+    <div class="detail-main">
+      <span class="category">{{ show.genre }}</span>
+      <h1>{{ show.title }}</h1>
+      <p class="english-title">{{ show.english }}</p>
+      <dl class="info-list">
+        <div>
+          <dt>공연 일시</dt>
+          <dd>
+            {{ show.date }} ({{ show.weekday }}) {{ show.time }}
+          </dd>
+        </div>
+        <div>
+          <dt>공연 장소</dt>
+          <dd>
+            {{ show.venue }}
+          </dd>
+        </div>
+        <div>
+          <dt>좌석 유형</dt>
+          <dd>
+            {{ show.kind_label }}
+          </dd>
+        </div>
+        <div>
+          <dt>관람 금액</dt>
+          <dd>
+            1인 {{ show.price }}원
+          </dd>
+        </div>
+      </dl>
+      <div class="intro">
+        <span class="eyebrow">ABOUT THE SHOW</span>
+        <h2>{{ show.tagline }}</h2>
+        <p>{{ show.description }}</p>
+      </div>
+      <div class="notice-box">
+        <strong>예매 전 확인해 주세요</strong>
+        <p>
+          한 번에 최대 4명까지 예매할 수 있어요.
+          <br />
+          선택한 좌석과 수량은 예매
+          확정 전까지 확보되지 않아요.
+        </p>
+      </div>
+    </div>
+    <aside class="booking-panel card">
+      <h2>예매하기</h2>
+      <label for="date-select">관람 날짜</label><select id="date-select">
+        <option value="{{ show.date }}">{{ show.date }} ({{ show.weekday }})</option>
+      </select><label for="time-select">회차 선택</label><select id="time-select">
+        <option value="{{ show.time }}">{{ show.time }}</option>
+      </select>
+      <div class="selection-meta">
+        <span>{{ show.kind_label }}</span><strong>1인 {{ show.price }}원</strong>
+      </div>
+      <div class="schedule-summary">
+        <small>선택한 일정</small><strong>{{ show.date }} ({{ show.weekday }})
+          <br />
+        {{ show.time }} · {{ show.venue }}</strong>
+      </div>
+      <p id="countdown" class="warning" data-opens-at="{{ opens_at }}" data-resets-at="{{ resets_at }}" data-server-time="{{ server_time }}" hidden></p>
+      <p id="sale-reset" class="fine-print" aria-live="polite"></p>
+      <button id="start-booking" class="button full">
+        예매하기 <span>→</span>
+      </button>
+      <p class="fine-print">대기열과 보안 확인 후 예매가 진행돼요.</p>
+    </aside>
+  </section>

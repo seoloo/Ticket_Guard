@@ -1,0 +1,41 @@
+
+  {% include "components/progress.html" %}
+  <section class="queue-layout card">
+    <div class="queue-main">
+      <div class="eyebrow">JUST A LITTLE MOMENT</div>
+      <h1>조금만 기다려 주세요</h1>
+      <p class="muted">공연을 기다리는 마음, 순서대로 연결하고 있어요.</p>
+      <div class="queue-stats">
+        <div>
+          <span>현재 대기 순번</span><strong id="queue-rank">{{ rank }}</strong>
+        </div>
+        <div>
+          <span>예상 대기 시간</span><b id="queue-wait">약 {{ queue_wait }}초</b><small>현재 대기 순서 기준</small>
+        </div>
+      </div>
+      <div class="queue-track">
+        <div id="queue-bar"></div>
+      </div>
+      <p class="connection" id="connection-state">
+        ● 정상 연결 중 <span>순서가 되면 자동으로 이동해요.</span>
+      </p>
+      <button class="button outline"
+              id="cancel-booking">대기 취소</button><button class="button"
+                                                        id="reconnect"
+                                                        hidden>다시 연결</button>
+    </div>
+    <aside class="queue-show">
+      {% include "components/poster.html" %}
+      <div>
+        <span class="category">{{ show.kind_label }}</span>
+        <h2>{{ show.title }}</h2>
+        <p>{{ show.date }} ({{ show.weekday }}) {{ show.time }}</p>
+        <p>{{ show.venue }}</p>
+        <strong>{{ show.price }}원</strong>
+      </div>
+    </aside>
+  </section>
+  <p class="under-note">
+    새로고침하거나 다른 페이지로 이동해도 순번이 빨라지지 않아요. 연결이 오래
+    끊기면 입장 권한이 만료돼요.
+  </p>

@@ -1,0 +1,50 @@
+
+{% include "components/progress.html" %}
+<section class="completion">
+  <div class="success-icon">✓</div>
+  <span class="eyebrow">SEE YOU AT THE SHOW</span>
+  <h1>예매가 완료되었어요</h1>
+  <p class="muted">당신의 특별한 순간을 기다릴게요.</p>
+  <article class="ticket-card">
+    <div class="ticket-poster">{% include "components/poster.html" %}</div>
+    <div class="ticket-info">
+      <span class="status-badge">✓ 예매 확정</span>
+      <p class="booking-number">{{ booking.id }}</p>
+      <h2>{{ show.title }}</h2>
+      <p class="english-title">{{ show.english }}</p>
+      <dl class="info-list">
+        <div>
+          <dt>공연 일시</dt>
+          <dd>
+            {{ show.date }} ({{ show.weekday }}) {{ show.time }}
+          </dd>
+        </div>
+        <div>
+          <dt>공연 장소</dt>
+          <dd>
+            {{ show.venue }}
+          </dd>
+        </div>
+        <div>
+          <dt>좌석</dt>
+          <dd>
+            {% for seat in booking.seats %}{{ seat }}{% if not forloop.last %} ·
+            {% endif %}{% empty %}자유석{% endfor %}
+          </dd>
+        </div>
+        <div>
+          <dt>관람 인원</dt>
+          <dd>
+            {{ booking.quantity }}명
+          </dd>
+        </div>
+      </dl>
+      <div class="total">
+        <span>총금액</span><strong class="money">{{ booking.total }}<small>원</small></strong>
+      </div>
+    </div>
+  </article>
+  <div class="completion-actions">
+    <a class="button" href="/history/">예매 내역 보기 →</a><a class="button outline" href="/">공연 목록으로</a>
+  </div>
+</section>

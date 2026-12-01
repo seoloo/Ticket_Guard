@@ -1,8 +1,6 @@
-import hashlib
-import json
 from datetime import datetime, timedelta, timezone
 
-from bson import BSON
+from publication import content_version, exceeds_document_limit, stage_version
 
 
 def indexes(db):
@@ -12,7 +10,7 @@ def indexes(db):
 
 
 def publish(db, result, ranges, now):
-    version = hashlib.sha256(json.dumps((result, ranges), sort_keys=True).encode()).hexdigest()
+    version = content_version((result, ranges))
     pointer = db.network_public.find_one({'_id': 'all'})
     if pointer and pointer['version'] == version:
         return version
@@ -23,10 +21,10 @@ def publish(db, result, ranges, now):
     current = dict(_id=version, data=body, ranges=ranges, publishedAt=published_at)
     series = dict(_id=version, windowStart=result['windowStart'], windowEnd=result['windowEnd'],
                   buckets=result['buckets'], publishedAt=published_at)
-    if any(len(BSON.encode(document)) > 8 * 1024 * 1024 for document in (current, series)):
+    if any(exceeds_document_limit(document) for document in (current, series)):
         raise ValueError('Network publication is too large')
     for collection, document in ((db.network_versions, current), (db.network_series, series)):
-        collection.update_one({'_id': version}, {'$setOnInsert': document, '$unset': {'expiresAt': ''}}, upsert=True)
+        stage_version(collection, document)
     db.network_public.replace_one({'_id': 'all'}, {'_id': 'all', 'version': version}, upsert=True)
     return version
 

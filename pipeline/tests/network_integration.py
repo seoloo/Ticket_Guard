@@ -57,8 +57,8 @@ def main():
     spark = (SparkSession.builder.appName('ticketguard-network-verification')
              .config('spark.sql.session.timeZone', 'UTC').getOrCreate())
     spark.sparkContext.setLogLevel('ERROR')
-    now = int(time.time() // 300) * 300 + 10
-    bucket = now - 330
+    now = int(time.time())
+    bucket = now - 2
     with MongoClient(MONGO, tz_aware=True) as mongo, tempfile.TemporaryDirectory() as checkpoint:
         raw = mongo['ticketguard_raw']
         target = mongo['ticketguard']
@@ -102,16 +102,19 @@ def main():
         run_batch()
         before, series = visible()
         assert before['result']['data']['summary'] == dict(requests=3, http4xx=1, http5xx=1, measured=3, slow=1)
+        assert len(series['result']['buckets']) == 10
+        assert series['result']['buckets'][-2]['at'] == iso(bucket)
         assert series['result']['buckets'][-2]['requests'] == 3
         assert series['result']['buckets'][-1]['requests'] is None
         assert 'fixture=ignored' not in str(before)
 
-        send([event('late', bucket - 300, 500, None, '/api/action/')])
+        send([event('late', bucket - 1, 500, None, '/api/action/')])
         mirror()
         run_batch()
         current, series = visible()
         expected = dict(requests=4, http4xx=1, http5xx=2, measured=3, slow=1)
         assert current['version'] != before['version'] and current['result']['data']['summary'] == expected
+        assert series['result']['buckets'][-3]['at'] == iso(bucket - 1)
         assert series['result']['buckets'][-3]['http5xx'] == 1
         assert sum(row['requests'] for row in current['result']['data']['features']) == 4
         prior = current['version']

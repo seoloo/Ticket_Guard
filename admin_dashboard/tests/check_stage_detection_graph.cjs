@@ -33,7 +33,12 @@ const stages=stageKeys.map(key=>{
   return Object.assign(element('section'),{dataset:{detectionStage:key},selected,
     querySelector(selector){assert.equal(selector,'.sd-selected-label');return selected;}});
 });
-const root={querySelector(selector){assert.ok(nodes[selector],`Unexpected selector ${selector}`);return nodes[selector];},
+const root={dataset:{},querySelector(selector){
+    if(selector==='[data-sd-metric][aria-pressed="true"]')
+      return buttons.find(button=>button.attributes['aria-pressed']==='true')||null;
+    assert.ok(nodes[selector],`Unexpected selector ${selector}`);
+    return nodes[selector];
+  },
   querySelectorAll(selector){
     if(selector==='[data-sd-metric]')return buttons;
     if(selector==='[data-detection-stage]')return stages;
@@ -42,7 +47,7 @@ const root={querySelector(selector){assert.ok(nodes[selector],`Unexpected select
 const previousTimeline={selected:'existing-selection'};
 const document={querySelectorAll(selector){assert.equal(selector,'[data-stage-detection-root]');return [root];},createElement:element};
 const listeners={};
-vm.runInNewContext(fs.readFileSync(process.argv[2],'utf8'),{document,window:{addEventListener(name,fn){listeners[name]=fn;}}});
+vm.runInNewContext(fs.readFileSync(process.argv[2],'utf8'),{document,AbortController,window:{addEventListener(name,fn){listeners[name]=fn;}}});
 assert.equal(typeof listeners['monitor:updated'],'function');
 assert.equal(buttons[1].attributes['aria-pressed'],'true');
 assert.equal(stages[1].dataset.selected,'true');

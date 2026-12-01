@@ -103,6 +103,26 @@ def test_report_failure_does_not_block_run_end(qa_settings, qa_database, monkeyp
     assert run_service.run_repository.get_summary(summary.run_id).status is RunStatus.PASSED
 
 
+def test_final_progress_failure_releases_run_slot(qa_settings, qa_database, monkeypatch):
+    progress_stream = RunProgressStream()
+    publish = progress_stream.publish
+
+    def publish_before_finish(run_id, text, **fields):
+        if fields.get("is_finished"):
+            raise RuntimeError("final progress unavailable")
+        return publish(run_id, text, **fields)
+
+    run_service = RunService(qa_settings, qa_database, progress_stream)
+    config = RunConfig(TargetKind.FAKE, ("self_check",))
+    with monkeypatch.context() as patch:
+        patch.setattr(progress_stream, "publish", publish_before_finish)
+        with pytest.raises(RuntimeError, match="final progress unavailable"):
+            run_service.run_now(config)
+
+    assert run_service.active_run_id is None
+    assert run_service.run_now(config).status is RunStatus.PASSED
+
+
 def test_cancel_ignores_runs_that_are_not_active(qa_settings, qa_database):
     run_service = RunService(qa_settings, qa_database, RunProgressStream())
     run_service.cancel("run-finished")

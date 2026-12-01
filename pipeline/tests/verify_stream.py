@@ -54,18 +54,24 @@ def main():
             current=db.flow_read_current.find_one({'_id':'all'})
             ranges = {r['partition']:r['end'] for r in current['result']['ranges']} if current else {}
             if current and current['result']['metrics']['booking']['denominator']==3 and all(ranges.get(p,0)>=end for p,end in ends.items()):
-                return current
-        current = wait_for(published)
+                series = db.flow_read_series.find_one({'_id': 'all', 'version': current['version']})
+                if series is not None:
+                    return current, series
+        current, series = wait_for(published)
         m = current['result']['metrics']
         assert m['booking']==dict(numerator=3,denominator=3,ratio=1)
         assert sum(n['current'] for n in m['nodes'])==m['current']
         assert (datetime.fromisoformat(m['asOf'])-datetime.fromisoformat(m['windowStart'])).total_seconds()==3600
-        series=wait_for(lambda: db.flow_read_series.find_one({'_id':'all','version':current['version']}))
-        assert len(series['result']['presence'])==len(series['result']['booking'])==720
+        presence = series['result']['presence']
+        booking = series['result']['booking']
+        assert len(presence) == len(booking) == 10
+        points = [datetime.fromisoformat(point['at']) for point in presence]
+        assert [point['at'] for point in presence] == [point['at'] for point in booking]
+        assert all((after - before).total_seconds() == 1 for before, after in zip(points, points[1:]))
         for data in events: producer.produce('isolated.events',value=data,on_delivery=delivered)
         assert producer.flush(10)==0
         wait_for(lambda: raw.ticketguard_raw.booking_events.count_documents({})>=18)
-        current=wait_for(published)
+        current, _ = wait_for(published)
         assert current['result']['metrics']['booking']['numerator']==3
         try:
             db.flow_versions.find_one()
@@ -78,7 +84,7 @@ def main():
         except OperationFailure as exc:
             assert exc.code==13
         print(json.dumps(dict(result='passed',input_records=18,unique_attempts=3,
-            booking_successes=3,partitions=2,series_points=720,reader_permissions='verified',
+            booking_successes=3,partitions=2,series_points=len(presence),reader_permissions='verified',
             note='격리 Kafka·원본 적재·실제 Spark·공개 뷰 검사이며 운영 연결이나 화면 검사가 아님'),ensure_ascii=False))
     finally:
         process.terminate()

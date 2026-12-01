@@ -1,0 +1,61 @@
+
+<div class="section-heading history-heading">
+  <div>
+    <span class="eyebrow">MY TICKETS</span>
+    <h1>나의 예매 내역</h1>
+    <p class="muted">다가올 무대, 설레는 순간을 확인해 보세요.</p>
+  </div>
+  <span class="count">예매 확정 {{ bookings|length }}건</span>
+</div>
+<div class="history-list">
+  {% for booking in bookings %}
+    <article class="history-card card">
+      {% include "components/poster.html" with show=booking.show %}
+      <div class="history-content">
+        <span class="status-badge">✓ 예매 확정</span><span class="booking-number">{{ booking.id }}</span>
+        <h2>{{ booking.show.title }}</h2>
+        <p>
+          {{ booking.show.date }} ({{ booking.show.weekday }}) {{ booking.show.time }} · {{ booking.show.venue }}
+        </p>
+        <p class="muted">
+          {% for seat in booking.seats %}{{ seat }}{% if not forloop.last %} · {% endif %}{% empty %}자유석{% endfor %} · {{ booking.quantity }}명
+        </p>
+            <details class="booking-details">
+              <summary>상세 정보 보기 <span>＋</span></summary>
+              <dl class="info-list">
+                <div>
+                  <dt>예매번호</dt>
+                  <dd>
+                    {{ booking.id }}
+                  </dd>
+                </div>
+                <div>
+                  <dt>좌석 유형</dt>
+                  <dd>
+                    {{ booking.show.kind_label }}
+                  </dd>
+                </div>
+                <div>
+                  <dt>티켓 단가</dt>
+                  <dd class="money">
+                    {{ booking.show.price }}원
+                  </dd>
+                </div>
+              </dl>
+              <a class="text-button" href="/complete/{{ booking.id }}/">예매 확인서 보기 →</a>
+            </details>
+            </div>
+            <div class="history-amount">
+              <small>{{ booking.quantity }}명</small><strong class="money">{{ booking.total }}원</strong>
+            </div>
+            </article>
+          {% empty %}
+            <section class="empty-state card">
+              <div class="empty-icon">♧</div>
+              <h2>아직 예매한 공연이 없어요</h2>
+              <p>당신을 기다리는 새로운 무대를 찾아보세요.</p>
+              <a class="button" href="/">공연 둘러보기 →</a>
+            </section>
+          {% endfor %}
+        </div>
+      

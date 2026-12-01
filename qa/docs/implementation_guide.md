@@ -44,7 +44,7 @@ qa/
 │  │                      event_delivery · raw_ingest · pipeline_latency · seat_concurrency · load_capacity · failure_recovery
 │  │                      detection_regression · failure_detection
 │  ├─ scoring/            latency_metrics · detection_metrics · confusion_matrix · detection_breakdown
-│  ├─ test_runs/          run_service · run_repository · run_progress_stream
+│  ├─ test_runs/          run_service · run_executor · run_repository · run_progress_stream
 │  ├─ qa_database/        database (MongoDB 연결 · 컬렉션 이름) · archive_export
 │  ├─ reports/            json_report · html_report
 │  └─ dashboard/          dashboard_app · dependencies · screen_format · routes/ · templates/(layout · screen_parts · screen_*) · static/css/(theme_tokens · screen_layout)
@@ -81,10 +81,10 @@ qa/
 | 2 | `test_runs/run_service.py` | 다른 실행 중인지 확인 · 실행 번호 발급 · 03 화면으로 이동 |
 | 3 | `system_targets/target_factory.py` | 설정 보고 fake / live 대상 고르기 |
 | 4 | `answer_key/expected_verdicts.py` | 트래픽 구성으로 정답표 만들기 → `answer_key_repository.py`로 저장 |
-| 5 | `test_suites/suite_registry.py` | 고른 시험 묶음 찾기 · 묶음 모양은 `suite_interface.py` |
+| 5 | `test_runs/run_executor.py` · `test_suites/suite_registry.py` | 선택한 시험 묶음을 찾아 순서대로 실행 · 진행과 소요 시간 기록 |
 | 6 | `test_suites/verdict_accuracy.py` 등 | 트래픽 보내기(`traffic_generators`) → 시스템 결과 읽기(`system_targets`) |
 | 7 | `scoring/detection_metrics.py` 등 | 정답표와 비교해 숫자 계산 |
-| 8 | `domain/pass_criteria.py` | 숫자를 합격 기준에 대 보기 |
+| 8 | `test_runs/run_executor.py` · `domain/pass_criteria.py` | 지표를 합격 기준에 대고 Run 최종 상태 계산 |
 | 9 | `test_runs/run_repository.py` · `qa_database/database.py` | 결과 저장 (`runs` 문서 하나 = Run 하나 · Suite 결과 포함) |
 | 10 | `reports/html_report.py` · `json_report.py` | 보고서 만들기 |
 | 11 | `test_runs/run_progress_stream.py` | 단계마다 03 화면에 진행 보내기 · 끝나면 04로 |
