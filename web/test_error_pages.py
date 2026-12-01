@@ -23,7 +23,7 @@ class ErrorPageTests(SimpleTestCase):
     @override_settings(CAPTURE_ENABLED=True)
     def test_500_error_code_matches_captured_request_id(self):
         client = Client(raise_request_exception=False)
-        with patch('web.views.render', side_effect=RuntimeError('boom')):
+        with patch('web.page_views.render', side_effect=RuntimeError('boom')):
             response = client.get('/')
         self.assertEqual(response.status_code, 500)
         self.assertTemplateUsed(response, 'errors/500.html')
@@ -36,7 +36,7 @@ class ErrorPageTests(SimpleTestCase):
     @override_settings(CAPTURE_ENABLED=False)
     def test_500_renders_without_capture(self):
         client = Client(raise_request_exception=False)
-        with patch('web.views.render', side_effect=RuntimeError('boom')):
+        with patch('web.page_views.render', side_effect=RuntimeError('boom')):
             response = client.get('/')
         self.assertEqual(response.status_code, 500)
         self.assertContains(response, 'ERR-', status_code=500)

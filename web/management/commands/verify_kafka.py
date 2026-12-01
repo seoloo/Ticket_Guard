@@ -48,7 +48,7 @@ class Command(BaseCommand):
             client=Client()
             def post(action,**data):
                 return client.post('/api/action/',json.dumps(dict(action=action,pageId='qa-tab',pageViewId=str(uuid4()),**data)),content_type='application/json')
-            with override_settings(ALLOWED_HOSTS=['testserver'],DEMO_USERNAME=user,DEMO_PASSWORD='isolated-fixture'),patch('web.views.repo',fixture):
+            with override_settings(ALLOWED_HOSTS=['testserver'],DEMO_USERNAME=user,DEMO_PASSWORD='isolated-fixture'),patch('web.services.repo',fixture):
                 assert post('login',username=user,password='isolated-fixture').status_code==200
                 assert post('start',showId='blue-hour').status_code==200
                 a=fixture.attempts[user]
@@ -109,7 +109,7 @@ class Command(BaseCommand):
         fixture=MockRepository()
         client=Client()
         started=time.monotonic()
-        with override_settings(ALLOWED_HOSTS=['testserver'],DEMO_USERNAME=user,DEMO_PASSWORD='isolated-fixture'),patch('web.views.repo',fixture):
+        with override_settings(ALLOWED_HOSTS=['testserver'],DEMO_USERNAME=user,DEMO_PASSWORD='isolated-fixture'),patch('web.services.repo',fixture):
             def post(action,**data):
                 return client.post('/api/action/',json.dumps(dict(action=action,pageId='qa-tab',**data)),content_type='application/json')
             if post('login',username=user,password='isolated-fixture').status_code!=200:

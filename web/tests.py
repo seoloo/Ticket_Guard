@@ -136,7 +136,7 @@ class BookingTests(SimpleTestCase):
 class WebTests(SimpleTestCase):
     def setUp(self):
         self.repo = MockRepository()
-        self.patcher = patch('web.views.repo', self.repo)
+        self.patcher = patch('web.services.repo', self.repo)
         self.patcher.start()
         self.addCleanup(self.patcher.stop)
         publisher.records.clear()
@@ -180,6 +180,23 @@ class WebTests(SimpleTestCase):
         secure_client = Client(enforce_csrf_checks=True)
         response = secure_client.post('/api/action/', data='{}', content_type='application/json')
         self.assertEqual(response.status_code, 403)
+
+    def test_action_dispatch_preserves_authentication_for_unknown_commands(self):
+        unknown_commands = ('unknown', ['start'], {'name': 'confirm'}, None)
+        for command in unknown_commands:
+            with self.subTest(command=command, logged_in=False):
+                response = self.post(command)
+                self.assertEqual(response.status_code, 401)
+                self.assertEqual(response.json()['code'], 'AUTH_REQUIRED')
+                self.assertEqual(response.json()['redirect'], '/login/')
+
+        self.login()
+        for command in unknown_commands:
+            with self.subTest(command=command, logged_in=True):
+                response = self.post(command)
+                self.assertEqual(response.status_code, 400)
+                self.assertEqual(response.json()['code'], 'INVALID_STATE')
+                self.assertEqual(response.json()['error'], '사용할 수 없는 요청이에요.')
 
     def test_templates_search_and_direct_step_access(self):
         self.login()

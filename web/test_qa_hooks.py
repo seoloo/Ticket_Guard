@@ -14,7 +14,7 @@ HOOKS_OFF = dict(QA_TEST_ACCOUNT_COUNT=0, QA_TEST_ACCOUNT_PASSWORD='', QA_CAPTCH
 class QaTestHookTests(SimpleTestCase):
     def setUp(self):
         self.repo = MockRepository()
-        self.patcher = patch('web.views.repo', self.repo)
+        self.patcher = patch('web.services.repo', self.repo)
         self.patcher.start()
         self.addCleanup(self.patcher.stop)
 

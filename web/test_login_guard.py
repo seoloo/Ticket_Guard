@@ -86,7 +86,7 @@ class LoginLimitTests(SimpleTestCase):
             self.assertEqual(len(state['locks']), 1)
 
     def test_events_for_dashboard(self):
-        with patch('web.views.emit') as emit:
+        with patch('web.account_views.emit') as emit:
             for _ in range(6):
                 self.login()
         calls = [(c.args[1], c.kwargs.get('errorCode'), c.kwargs.get('details')) for c in emit.call_args_list]

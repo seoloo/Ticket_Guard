@@ -99,7 +99,7 @@ class DeliveryTests(SimpleTestCase):
 class EventHttpTests(SimpleTestCase):
     def setUp(self):
         self.repo=MockRepository()
-        self.patcher=patch('web.views.repo',self.repo)
+        self.patcher=patch('web.services.repo',self.repo)
         self.patcher.start()
         self.addCleanup(self.patcher.stop)
         self.client.post('/api/action/',json.dumps({'action':'login','username':'ticketguard','password':'demo-password'}),content_type='application/json')
