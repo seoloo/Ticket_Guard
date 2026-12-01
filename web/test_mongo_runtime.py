@@ -96,6 +96,22 @@ class MongoRuntimeTests(SimpleTestCase):
         self.assertEqual(sum(result is not None for result in results),1)
         self.assertEqual(repo.remaining_for('open-air'),0)
 
+    def test_two_workers_replay_same_attempt_without_debiting_stock_twice(self):
+        attempt = self.ready('replay', 'open-air')
+
+        def confirm(repository):
+            return repository.confirm('replay', 'page-replay', attempt['id'], 1, [], 2)
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            first, second = pool.map(confirm, (MongoRepository(), MongoRepository()))
+
+        self.assertEqual(first['id'], second['id'])
+        self.assertEqual(MongoRepository().remaining_for('open-air'), 26)
+        database = Store().db
+        self.assertEqual(database.purchases.count_documents({}), 1)
+        self.assertEqual(database.outbox.count_documents({'payload.eventType': 'booking_confirm_success'}), 1)
+        self.assertEqual(database.outbox.count_documents({'payload.eventType': 'booking_confirm_replayed'}), 1)
+
     def test_seat_inventory_is_independent_per_schedule(self):
         one=self.ready('first','blue-hour');two=self.ready('second','spring-concert')
         repo=MongoRepository()

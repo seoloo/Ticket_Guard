@@ -160,8 +160,7 @@ def transaction(method):
             with self.lock:
                 user = args[0] if args else kwargs.get('user')
                 attempt_before = copy.deepcopy(self.attempts.get(user))
-                sold_before, remaining_before = self.sold.copy(), self.remaining
-                cycles_before = copy.deepcopy(self.cycle_inventories)
+                inventory_before = self._inventory.snapshot()
                 try:
                     with store.transaction() as session:
                         from .booking_schedule import transaction_time
@@ -181,8 +180,7 @@ def transaction(method):
                             self.attempts.pop(user, None)
                         else:
                             self.attempts[user] = attempt_before
-                        self.sold, self.remaining = sold_before, remaining_before
-                        self.cycle_inventories = cycles_before
+                        self._inventory.restore(inventory_before)
                     raise
         except (OSError, PyMongoError) as storage_error:
             logger.warning('policy_storage_failed errorClass=%s code=%s', type(storage_error).__name__, getattr(storage_error, 'code', None))

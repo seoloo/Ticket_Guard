@@ -12,7 +12,7 @@ from .services import MockRepository
 class AdmissionTests(SimpleTestCase):
     def setUp(self):
         # Patch only the application clock, never the driver's global time module.
-        self.clock = patch('web.services.time', wraps=time)
+        self.clock = patch('web.booking_workflow.time', wraps=time)
         self.now = self.clock.start().time
         self.now.return_value = 100
         self.addCleanup(self.clock.stop)

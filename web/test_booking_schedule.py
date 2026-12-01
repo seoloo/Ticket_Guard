@@ -4,9 +4,11 @@ from datetime import datetime
 from unittest.mock import patch
 
 from django.test import Client, SimpleTestCase, override_settings
+from pymongo.errors import OperationFailure
 
 from .booking_schedule import window
-from .services import SHOWS, MongoRepository, FlowError
+from .prevention_store import Session, Store
+from .services import SHOWS, FlowError, MockRepository, MongoRepository
 
 ANCHOR = '2026-11-25T14:00:00+09:00'
 START = datetime.fromisoformat(ANCHOR).timestamp()
@@ -93,6 +95,34 @@ class BookingScheduleTests(SimpleTestCase):
         with patch('time.time', return_value=opening + 3 * 3600 + 1):
             self.assertEqual(MongoRepository().remaining_for(show), 28)
             self.assertEqual(window(show)['resets_at'], opening + 4 * 3600)
+
+    def test_fixture_restores_scheduled_inventory_when_outbox_write_fails(self):
+        show = 'open-air'
+        opening = window(show, START)['opens_at']
+        repo = MockRepository()
+        original_enqueue = Session.enqueue
+
+        def enqueue(session, event):
+            if event['eventType'] == 'booking_confirm_success':
+                raise OperationFailure('injected outbox write failure')
+            return original_enqueue(session, event)
+
+        with patch('time.time', return_value=opening + 1):
+            repo.set_remaining(show, 5)
+            attempt = repo.start('fixture-buyer', show, 'fixture-tab')
+            answer = repo.challenge('fixture-buyer', 'fixture-tab', attempt['id'])
+            repo.verify('fixture-buyer', 'fixture-tab', attempt['id'], answer)
+            with patch.object(Session, 'enqueue', enqueue):
+                with self.assertRaises(FlowError) as error:
+                    self.confirm(repo, attempt, 'fixture-buyer', quantity=2)
+            self.assertEqual(error.exception.status, 503)
+            self.assertEqual(repo.remaining_for(show), 5)
+            self.assertEqual(repo.current('fixture-buyer')['sequence'], 0)
+            self.assertEqual(Store().db.purchases.count_documents({}), 0)
+
+            self.confirm(repo, attempt, 'fixture-buyer', quantity=2)
+            self.assertEqual(repo.remaining_for(show), 3)
+            self.assertEqual(Store().db.purchases.count_documents({}), 1)
 
     def test_two_workers_cannot_sell_same_seat_after_reset(self):
         with patch('time.time', return_value=START + 3601):

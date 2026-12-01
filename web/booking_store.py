@@ -13,8 +13,7 @@ from .prevention_store import Store
 from . import prevention
 from .booking_schedule import transaction_time
 from .booking_errors import FlowError
-from .booking_rules import GENERAL_CAPACITY, INITIAL_SOLD
-from .catalog import SHOWS
+from .booking_inventory import MongoInventory
 
 logger = logging.getLogger('ticketguard.booking')
 
@@ -167,6 +166,7 @@ class MongoBookingMixin:
         self.opens = Documents(session.db.booking_opens, session.session, tuple_keys=True)
         self.scenarios = Documents(session.db.booking_scenarios, session.session, tuple_keys=True)
         self.inventories = Documents(session.db.booking_inventory, session.session)
+        self._inventory = MongoInventory(self.inventories)
         state = session.db.booking_runtime.find_one({'_id': 'queue'}, session=session.session) or {}
         self.queue_counter = state.get('queue_counter', 0)
         self.admission_window = state.get('admission_window')
@@ -184,35 +184,21 @@ class MongoBookingMixin:
                                                    upsert=True, session=session.session)
 
     def inventory(self, show_id):
-        from .booking_schedule import window
-        key = SHOWS[show_id]['schedule_id']
-        sale = window(show_id)
-        try:
-            inventory = self.inventories[key]
-        except KeyError:
-            inventory = None
-        if inventory is None or (sale and inventory.get('cycle') != sale['cycle']):
-            self.inventories[key] = dict(show_id=show_id, sold=[] if sale else sorted(INITIAL_SOLD),
-                                        remaining=GENERAL_CAPACITY, cycle=sale['cycle'] if sale else None)
-        return self.inventories[key]
+        return self._inventory.record(show_id)
 
     def sold_for(self, show_id):
         with self.lock:
-            return set(self.inventory(show_id)['sold'])
+            return self._inventory.sold_for(show_id)
 
     def remaining_for(self, show_id):
         with self.lock:
-            return self.inventory(show_id)['remaining']
+            return self._inventory.remaining_for(show_id)
 
     def sell(self, show_id, seats, quantity):
-        inventory = self.inventory(show_id)
-        if SHOWS[show_id]['kind'] == 'reserved':
-            inventory['sold'] = sorted(set(inventory['sold']) | set(seats))
-        else:
-            inventory['remaining'] -= quantity
+        self._inventory.sell(show_id, seats, quantity)
 
     def set_remaining(self, show_id, quantity):
-        self.inventory(show_id)['remaining'] = quantity
+        self._inventory.set_remaining(show_id, quantity)
 
     def _remember(self, rows):
         for row in rows:
@@ -303,5 +289,5 @@ def durable(method):
 # Each request/thread owns its unit-of-work view; the process-wide repository is stateless.
 def _local_property(name, default=None):
     return property(lambda self: getattr(self._local,name,default), lambda self,value:setattr(self._local,name,value))
-for _name in ('depth','attempts','bookings','opens','scenarios','inventories','queue_counter','admission_window','admission_count','queue_before'):
+for _name in ('depth','attempts','bookings','opens','scenarios','inventories','_inventory','queue_counter','admission_window','admission_count','queue_before'):
     setattr(MongoBookingMixin,_name,_local_property(_name,0 if _name=='depth' else None))
