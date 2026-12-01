@@ -169,7 +169,11 @@ docker compose --env-file .env exec -e EVENT_PUBLISHER=mock -T web python manage
 docker compose --env-file .env exec -T web python manage.py verify_kafka
 ```
 
-단위/HTTP 테스트는 Kafka 없이 mock으로 실행합니다. GitHub CI도 mock입니다. verify_kafka는 별도 Django 테스트 프로세스의 계정·재고와 실제 Kafka를 사용하고 live 웹 예매 상태를 바꾸지 않습니다. 전달 콜백과 key, 스키마, 동일 ID 재요청, 예매 성공/재반환, 시나리오 구분을 검사합니다. 실제 토픽에 QA 이벤트가 추가됩니다. 보안문자 자동 입력 대신 검증된 상태의 fixture를 사용하며 실제 브라우저 전체 예매 완료 검사로 표현하지 않습니다.
+단위 테스트와 HTTP 테스트는 mock으로 실행합니다. GitHub CI도 같은 설정을 사용합니다.
+
+`verify_kafka`는 `WEB_STATE_MONGO_URI`가 가리키는 시험용 MongoDB 복제 세트에 매 실행마다 `ticketguard_verify_<UUID>` DB를 만들고 종료 시 제거합니다. 연결 계정에는 이 임시 DB의 생성과 삭제 권한이 필요합니다. 기존 DB의 업무 상태와 outbox는 유지됩니다. Kafka 이벤트는 `KAFKA_EVENTS_TOPIC`에 전송되므로 시험용 브로커와 토픽을 지정합니다.
+
+정상 검사는 임시 outbox가 비워진 뒤 전달 콜백, 파티션 키, 스키마와 이벤트 ID 중복 제거를 확인합니다. 예매 성공과 재반환은 각각 한 건을 검증합니다. 보안문자는 검증 상태의 fixture를 사용합니다.
 
 장애 검사는 두 터미널이 필요합니다. 첫 번째에서 아래를 실행하고 `FAILED_WAITING_FOR_RECOVERY`가 나오면 두 번째에서 100초 안에 Kafka를 시작하세요.
 
@@ -180,7 +184,7 @@ docker compose --env-file .env exec -T web python manage.py verify_kafka --outag
 docker compose --env-file .env start kafka
 ```
 
-볼륨/토픽 삭제 없이 실패 callback, 예매 유지, 동일 eventId 재시도와 신규 이벤트 전달을 확인합니다. 다른 사용자의 테스트를 방해하지 않는 시간에 실행하세요.
+장애 검사에서는 실패 콜백과 예매 결과를 확인합니다. 브로커가 복구되면 임시 outbox, 같은 이벤트 ID의 재시도, 새 이벤트 전달을 검증합니다.
 
 ## 이번 실행 결과
 

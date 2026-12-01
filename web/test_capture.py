@@ -164,6 +164,42 @@ class CaptureTests(SimpleTestCase):
         self.assertEqual(event['details']['response']['body']['value'],'helloworld')
         self.assertTrue(event['details']['response']['body']['streamComplete'])
 
+    def test_interrupted_async_stream_records_partial_body(self):
+        from asgiref.sync import async_to_sync
+        from django.test import RequestFactory
+
+        request = RequestFactory().get('/stream/')
+        request.session = {}
+        observed = []
+
+        async def content():
+            observed.append('read')
+            yield b'first chunk'
+            raise RuntimeError('stream interrupted')
+
+        response = RequestTelemetryMiddleware(
+            lambda request: StreamingHttpResponse(content(), content_type='text/plain')
+        )(request)
+        self.assertEqual(observed, [])
+        request_id = response['X-Request-ID']
+        headers = next(event for event in publisher.records if event['eventType'] == 'server_response_headers'
+                       and event['details']['requestId'] == request_id)
+        self.assertEqual(headers['details']['response']['body']['state'], 'pending')
+
+        async def consume():
+            chunks = response.streaming_content
+            self.assertEqual(await anext(chunks), b'first chunk')
+            with self.assertRaisesRegex(RuntimeError, 'stream interrupted'):
+                await anext(chunks)
+
+        async_to_sync(consume)()
+        event = next(event for event in publisher.records if event['eventType'] == 'server_request'
+                     and event['details']['requestId'] == request_id)
+        body = event['details']['response']['body']
+        self.assertEqual(body['value'], 'first chunk')
+        self.assertEqual(body['state'], 'partial')
+        self.assertFalse(body['streamComplete'])
+
     def test_server_multipart_credentials_not_hidden_in_binary(self):
         response=self.client.post('/api/action/?q=upload',{'password':'multipart-credential-sentinel','field':'keep'})
         event=[e for e in publisher.records if e['eventType']=='server_request'][-1]

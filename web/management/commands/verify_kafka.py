@@ -1,18 +1,69 @@
 """
 [홍석환] Django 이벤트와 Kafka 연동 검증 명령
-격리된 시험 입력으로 실제 발행 결과를 확인하고 운영 웹 프로세스는 변경하지 않는다.
+검증마다 별도 MongoDB를 만들어 예매와 outbox의 실제 전달을 확인한다.
 """
 import json
 import time
-from datetime import datetime,timezone
+from contextlib import contextmanager
+from datetime import datetime, timezone
+from urllib.parse import urlencode, urlsplit, urlunsplit
 from unittest.mock import patch
 from uuid import uuid4
+
 from django.conf import settings
-from django.core.management.base import BaseCommand,CommandError
-from django.test import Client,override_settings
-from web.events import publisher,build_event,CaptureReassembler
+from django.core.management.base import BaseCommand, CommandError
+from django.test import Client, override_settings
+from pymongo.errors import PyMongoError
+from pymongo.uri_parser import parse_uri, split_options
+
 from web.event_schema import validate_event
+from web.events import CaptureReassembler, build_event, publisher
+from web.prevention_store import Store
 from web.services import MockRepository
+
+
+def _verification_uri(uri, database):
+    parts = urlsplit(uri)
+    parsed = parse_uri(uri)
+    query = parts.query
+    if parsed['username'] and (not query or 'authSource' not in split_options(query)):
+        auth_source = parsed['options'].get('authSource') or parsed['database'] or 'admin'
+        separator = ';' if ';' in query else '&'
+        encoded_source = urlencode({'authSource': auth_source})
+        query = query + separator + encoded_source if query else encoded_source
+    return urlunsplit(parts._replace(path='/' + database, query=query))
+
+
+@contextmanager
+def _verification_store():
+    if not settings.WEB_STATE_MONGO_URI:
+        raise CommandError('Set WEB_STATE_MONGO_URI to an isolated test MongoDB replica set.')
+    database = 'ticketguard_verify_' + uuid4().hex
+    try:
+        uri = _verification_uri(settings.WEB_STATE_MONGO_URI, database)
+    except (PyMongoError, ValueError) as error:
+        raise CommandError(f'Invalid verification MongoDB connection: {type(error).__name__}') from None
+    with override_settings(WEB_STATE_MONGO_URI=uri):
+        store = Store()
+        try:
+            store.prepare()
+            yield store
+        except PyMongoError as error:
+            raise CommandError(f'Verification MongoDB operation failed: {type(error).__name__}') from None
+        finally:
+            try:
+                store.client.drop_database(database)
+            except PyMongoError as error:
+                raise CommandError(f'Could not remove verification database {database}: {type(error).__name__}') from None
+            finally:
+                store.client.close()
+
+
+def _deliver_outbox(store):
+    pending = {row['_id'] for row in store.db.outbox.find({}, {'_id': 1})}
+    if pending and store.drain(limit=len(pending)) != len(pending):
+        raise CommandError('Verification outbox did not deliver all queued events.')
+    return pending
 
 
 def wait_receipt(event_id,user,timeout=9):
@@ -29,8 +80,14 @@ class Command(BaseCommand):
     def add_arguments(self,parser): parser.add_argument('--outage',action='store_true')
 
     def handle(self,*args,**options):
-        if settings.EVENT_PUBLISHER!='kafka': raise CommandError('Set EVENT_PUBLISHER=kafka.')
-        if options['outage']: return self.outage()
+        if settings.EVENT_PUBLISHER != 'kafka':
+            raise CommandError('Set EVENT_PUBLISHER=kafka.')
+        with _verification_store() as store:
+            if options['outage']:
+                return self.outage(store)
+            return self.verify(store)
+
+    def verify(self, store):
         from confluent_kafka import Consumer,TopicPartition
         topic=settings.KAFKA_EVENTS_TOPIC
         consumer=Consumer({'bootstrap.servers':settings.KAFKA_BOOTSTRAP_SERVERS,'group.id':'ticketguard-debug-verify-'+uuid4().hex,
@@ -69,7 +126,8 @@ class Command(BaseCommand):
                 assert duplicate.json()['duplicate'] is True
                 assert post('scenario',name='open_later',showId='blue-hour').status_code==200
                 assert post('start',showId='blue-hour').status_code==409
-            expected={e['eventId']:e for e in publisher.records if e['userId']==user}
+            pending = _deliver_outbox(store)
+            expected = pending | {event['eventId'] for event in publisher.records if event['userId'] == user}
             for event_id in expected:
                 assert wait_receipt(event_id,user)['state']=='delivered'
             found={}
@@ -85,10 +143,10 @@ class Command(BaseCommand):
                 key=event['bookingAttemptId'] or event['userId'] or event['eventId']
                 assert message.key().decode()==key
                 found[event['eventId']]=event
-            assert set(found)==set(expected),'Expected events missing from Kafka'
+            assert set(found) == expected, 'Expected events missing from Kafka'
             kinds=[e['eventType'] for e in found.values()]
-            assert kinds.count('booking_confirm_success')==1
-            assert kinds.count('booking_confirm_replayed')==1
+            assert kinds.count('booking_confirm_success') == 1, 'Expected one booking success'
+            assert kinds.count('booking_confirm_replayed') == 1, 'Expected one booking replay'
             assert 'queue_admitted' in kinds and 'scenario_executed' in kinds and 'booking_not_open' in kinds
             assert next(e for e in found.values() if e['eventType']=='booking_not_open')['scenarioName']=='open_later'
             self.stdout.write(json.dumps({'result':'PASS','events':len(found),'types':sorted(kinds),
@@ -98,7 +156,7 @@ class Command(BaseCommand):
             raise CommandError('Kafka integration assertion failed: '+str(exc)) from None
         finally: consumer.close()
 
-    def outage(self):
+    def outage(self, store):
         from confluent_kafka.admin import AdminClient
         user='outage-qa-'+uuid4().hex[:8]
         event=build_event(user,'login_success')
@@ -136,6 +194,7 @@ class Command(BaseCommand):
             except Exception: pass
             time.sleep(1)
         if not ready: raise CommandError('Broker was not restarted within 100 seconds.')
+        _deliver_outbox(store)
         publisher.publish(event)
         delivered=wait_receipt(event['eventId'],user)
         fresh=build_event(user,'login_success')
