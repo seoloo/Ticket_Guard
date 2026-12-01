@@ -3,6 +3,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import patch
 from uuid import uuid4
+from django.conf import settings
 from django.test import SimpleTestCase, Client, override_settings
 from . import services
 from .services import MockRepository, FlowError
@@ -215,13 +216,42 @@ class WebTests(SimpleTestCase):
         response = self.client.get('/captcha.png', {'pageId': 'tab-one', 'attemptId': a['id']})
         self.assertEqual(response['Content-Type'], 'image/png')
         self.assertEqual(response.content[:8], b'\x89PNG\r\n\x1a\n')
-        self.assertNotContains(self.client.get('/captcha/'), a['captcha'])
+        with (patch.object(self.repo, 'queue_status', wraps=self.repo.queue_status) as queue_status,
+              patch.object(self.repo, 'sold_for', wraps=self.repo.sold_for) as sold_for,
+              patch.object(self.repo, 'remaining_for', wraps=self.repo.remaining_for) as remaining_for):
+            self.assertNotContains(self.client.get('/captcha/'), a['captcha'])
+        queue_status.assert_not_called()
+        sold_for.assert_not_called()
+        remaining_for.assert_not_called()
         self.assertEqual(self.client.get('/captcha.png', {'pageId': 'other', 'attemptId': a['id']}).status_code, 409)
+
+    @override_settings(BOOKING_ADMISSION_INTERVAL_SECONDS=300)
+    def test_waiting_page_reads_queue_status_once(self):
+        self.login()
+        self.repo.admission_window = time.time()
+        self.repo.admission_count = settings.BOOKING_ADMISSION_BATCH_SIZE
+        attempt = self.repo.start('ticketguard', 'blue-hour', 'tab-one')
+        with (patch.object(self.repo, 'queue_status', wraps=self.repo.queue_status) as queue_status,
+              patch.object(self.repo, 'sold_for', wraps=self.repo.sold_for) as sold_for,
+              patch.object(self.repo, 'remaining_for', wraps=self.repo.remaining_for) as remaining_for):
+            response = self.client.get('/queue/')
+        self.assertContains(response, '<strong id="queue-rank">1</strong>', html=True)
+        self.assertContains(response, 'id="queue-wait"')
+        queue_status.assert_called_once_with(attempt)
+        sold_for.assert_not_called()
+        remaining_for.assert_not_called()
 
     def test_reserved_100_seats_and_history_isolation(self):
         a = self.ready()
-        response = self.client.get('/select/')
+        with (patch.object(self.repo, 'queue_status', wraps=self.repo.queue_status) as queue_status,
+              patch.object(self.repo, 'sold_for', wraps=self.repo.sold_for) as sold_for,
+              patch.object(self.repo, 'remaining_for', wraps=self.repo.remaining_for) as remaining_for):
+            response = self.client.get('/select/')
         self.assertEqual(response.content.count(b'data-seat='), 100)
+        self.assertContains(response, 'aria-label="A열 5번 판매 완료"')
+        queue_status.assert_not_called()
+        sold_for.assert_called_once_with('blue-hour')
+        remaining_for.assert_not_called()
         result = self.post('confirm', pageId='tab-one', attemptId=a['id'], sequence=1, seats=['E5','E6'], quantity=4, price=1)
         self.assertEqual(result.status_code, 200)
         url = result.json()['redirect']
@@ -234,7 +264,16 @@ class WebTests(SimpleTestCase):
 
     def test_general_template(self):
         self.ready('open-air')
-        self.assertContains(self.client.get('/select/'), '관람 인원')
+        self.repo.set_remaining('open-air', 17)
+        with (patch.object(self.repo, 'queue_status', wraps=self.repo.queue_status) as queue_status,
+              patch.object(self.repo, 'sold_for', wraps=self.repo.sold_for) as sold_for,
+              patch.object(self.repo, 'remaining_for', wraps=self.repo.remaining_for) as remaining_for):
+            response = self.client.get('/select/')
+        self.assertContains(response, '관람 인원')
+        self.assertContains(response, '<strong id="remaining">17</strong>', html=True)
+        queue_status.assert_not_called()
+        sold_for.assert_not_called()
+        remaining_for.assert_called_once_with('open-air')
 
     def test_client_event_validation_dedup_and_server_identity(self):
         self.login()

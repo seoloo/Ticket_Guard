@@ -65,13 +65,15 @@ def redact_url(text, path, audit, known):
 
 def redact(value, path, audit, known):
     if isinstance(value,dict):
-        # Header/query/form arrays are name/value pairs; keep duplicate entries.
+        # Header/query/form arrays use name/value pairs. Response cookie values are always private.
         pair_name=value.get('name',value.get('key'))
+        response_cookie = path.rpartition('.')[0] == 'details.response.cookies'
+        sensitive_pair = response_cookie or (isinstance(pair_name, str) and SECRET.search(pair_name))
         result={}
         for key,item in value.items():
             if not isinstance(key,str): raise ValueError('JSON object keys must be strings')
             p=path+'.'+key
-            if SECRET.search(key) or (key=='value' and isinstance(pair_name,str) and SECRET.search(pair_name)):
+            if SECRET.search(key) or (key == 'value' and sensitive_pair):
                 result[key]=REDACTED
                 if item != REDACTED: audit['redactions'].append({'path':p,'reason':'credential'})
             else: result[key]=redact(item,p,audit,known)

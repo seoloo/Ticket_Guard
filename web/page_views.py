@@ -16,6 +16,17 @@ from .events import emit
 from .navigation import ADMIN_HOME_URL, stage_url
 
 
+def _reserved_rows(sold):
+    rows = []
+    for row in SEAT_ROWS:
+        seats = []
+        for column in SEAT_COLUMNS:
+            seat_id = f'{row}{column}'
+            seats.append(dict(id=seat_id, number=column, sold=seat_id in sold))
+        rows.append(dict(label=row, seats=seats))
+    return rows
+
+
 @never_cache
 @ensure_csrf_cookie
 def page(request, screen, identifier=None):
@@ -45,15 +56,23 @@ def page(request, screen, identifier=None):
                 context.update(show=SHOWS[identifier], opens_at=int(services.repo.opens_at(user, identifier)*1000),
                                resets_at=int(sale['resets_at']*1000) if sale else '', server_time=int(time.time()*1000))
             elif screen in ('queue', 'captcha', 'select'):
-                a = services.repo.current(user)
+                attempt = services.repo.current(user)
                 services.repo.advance_queue()
-                if a['stage'] != screen:
-                    emit(user,'booking_access_rejected',a,result='rejected',errorCode='INVALID_STEP',details={'action':'page_'+screen})
-                    return redirect(stage_url(a))
-                context.update(show=SHOWS[a['show_id']], attempt_id=a['id'], sequence=a['sequence'],
-                               rank=services.repo.queue_status(a)[0], queue_wait=services.repo.queue_status(a)[1], wrong=a['wrong'], remaining=services.repo.remaining_for(a['show_id']),
-                               rows=[dict(label=r, seats=[dict(id=f'{r}{c}', number=c, sold=f'{r}{c}' in services.repo.sold_for(a['show_id']))
-                                     for c in SEAT_COLUMNS]) for r in SEAT_ROWS])
+                if attempt['stage'] != screen:
+                    emit(user, 'booking_access_rejected', attempt, result='rejected', errorCode='INVALID_STEP',
+                         details={'action': 'page_' + screen})
+                    return redirect(stage_url(attempt))
+                show_id = attempt['show_id']
+                show = SHOWS[show_id]
+                context.update(show=show, attempt_id=attempt['id'], sequence=attempt['sequence'], wrong=attempt['wrong'])
+                if screen == 'queue':
+                    rank, queue_wait = services.repo.queue_status(attempt)
+                    context.update(rank=rank, queue_wait=queue_wait)
+                elif screen == 'select':
+                    if show['kind'] == 'reserved':
+                        context['rows'] = _reserved_rows(services.repo.sold_for(show_id))
+                    else:
+                        context['remaining'] = services.repo.remaining_for(show_id)
             elif screen == 'complete':
                 b = services.repo.booking(user, identifier)
                 context.update(booking=b, show=SHOWS[b['show_id']])

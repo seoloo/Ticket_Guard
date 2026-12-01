@@ -102,6 +102,26 @@ class CaptureTests(SimpleTestCase):
         self.assertNotIn('sensitive-sentinel',json.dumps(event))
         self.assertEqual(d['requestId'],response['X-Request-ID'])
 
+    @override_settings(DEMO_USERNAME='ticketguard')
+    def test_new_signed_cookies_are_masked_in_server_capture(self):
+        client = Client()
+        response = client.post('/api/action/', {'action': 'login', 'username': 'ticketguard', 'password': 'demo-password'},
+                               content_type='application/json')
+        self.assertEqual(response.status_code, 200)
+        event = next(e for e in publisher.records if e['details'].get('requestId') == response['X-Request-ID'])
+        cookies = event['details']['response']['cookies']
+        for name in ('tg_capture', 'tg_login'):
+            with self.subTest(cookie=name):
+                index = next(i for i, cookie in enumerate(cookies) if cookie['name'] == name)
+                self.assertTrue(cookies[index]['value'] == '[REDACTED]')
+                self.assertFalse(response.cookies[name].value in json.dumps(event))
+                self.assertIn({'path': f'details.response.cookies.{index}.value', 'reason': 'credential'},
+                              event['capture']['redactions'])
+
+        self.assertTrue(event['capture']['anonymousId'])
+        self.assertEqual(client.get('/').status_code, 200)
+        self.assertEqual(publisher.records[-1]['capture']['anonymousId'], event['capture']['anonymousId'])
+
     def test_collector_requests_not_recursively_observed(self):
         before=len(publisher.records);item=self.payload();self.post(item)
         self.client.get('/api/capture/',{'eventId':item['eventId']});self.client.get('/health/')
@@ -157,12 +177,20 @@ class CaptureTests(SimpleTestCase):
         observed=[]
         def content():
             observed.append('read');yield b'hello';yield b'world'
-        response=RequestTelemetryMiddleware(lambda req:StreamingHttpResponse(content(),content_type='text/plain'))(request)
+        stream = StreamingHttpResponse(content(), content_type='text/plain')
+        stream.set_cookie('preference', 'stream-cookie-sentinel')
+        response = RequestTelemetryMiddleware(lambda req: stream)(request)
         self.assertEqual(observed,[])
+        self.assertEqual(response.cookies['preference'].value, 'stream-cookie-sentinel')
+        headers_event = publisher.records[-1]
+        self.assertEqual(headers_event['eventType'], 'server_response_headers')
         self.assertEqual(b''.join(response.streaming_content),b'helloworld')
         event=[e for e in publisher.records if e['eventType']=='server_request'][-1]
         self.assertEqual(event['details']['response']['body']['value'],'helloworld')
         self.assertTrue(event['details']['response']['body']['streamComplete'])
+        for captured in (headers_event, event):
+            cookie = next(c for c in captured['details']['response']['cookies'] if c['name'] == 'preference')
+            self.assertTrue(cookie['value'] == '[REDACTED]')
 
     def test_interrupted_async_stream_records_partial_body(self):
         from asgiref.sync import async_to_sync
