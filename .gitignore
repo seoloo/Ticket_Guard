@@ -16,6 +16,7 @@ htmlcov/
 *.log
 tmp/
 output/
+/.django-stub-gen/
 .ticketguard-state/
 TicketGuard-Compass-Team-Setup
 ticketguard_Hong_accessKeys
