@@ -79,6 +79,17 @@ def calculate(observations, now, presence_seconds=30, retention=3600, bucket=1):
             elif v is history[-1] and not v.get('interrupted') and people[actor]['active'] and now - people[actor]['last'] < presence_seconds:
                 pending[v['stage']].add(v['unit'])
     active = [p for p in people.values() if p['active'] and now - p['last'] < presence_seconds]
+    nodes, edges = build_flow_graph(active, samples, pending, reached, transitions)
+    cohort = [a for a in attempts.values() if a['start'] is not None and cutoff <= a['start'] <= now]
+    series = build_booking_series(cohort, now, presence_seconds, bucket)
+    return {'contractVersion': 1, 'calculationVersion': 1, 'asOf': iso(now), 'windowStart': iso(cutoff),
+            'countingUnit': 'browser_session', 'presenceTimeoutSeconds': presence_seconds,
+            'nodes': nodes, 'edges': edges, 'current': len(active),
+            'booking': ratio(sum(a['success'] is not None for a in cohort), len(cohort)),
+            'bookingSeries': series, 'cancelled': len(cancelled), 'interrupted': len(interrupted)}
+
+
+def build_flow_graph(active, samples, pending, reached, transitions):
     nodes = []
     for order, (stage, label) in enumerate(zip(STAGES, LABELS)):
         values = samples[stage]
@@ -94,15 +105,13 @@ def calculate(observations, now, presence_seconds=30, retention=3600, bucket=1):
         kind = 'cancel' if dst == 'cancelled' else ('retry' if src == dst else ('forward' if STAGES.index(dst) > STAGES.index(src) else 'backward'))
         edges.append({'source': src, 'target': dst, 'kind': kind, 'moves': len(units),
                       **ratio(len(units), len(reached[src])), 'ongoing': len(pending[src])})
-    cohort = [a for a in attempts.values() if a['start'] is not None and cutoff <= a['start'] <= now]
+    return nodes, edges
+
+
+def build_booking_series(cohort, now, presence_seconds, bucket):
     buckets = defaultdict(list)
     for a in cohort:
         buckets[int(a['start'] // bucket) * bucket].append(a)
-    series = [{'at': iso(t), **ratio(sum(a['success'] is not None for a in group), len(group)),
+    return [{'at': iso(t), **ratio(sum(a['success'] is not None for a in group), len(group)),
                'ongoing': sum(not a['terminal'] and now - a['last'] < presence_seconds for a in group),
                'observed': True} for t, group in sorted(buckets.items())]
-    return {'contractVersion': 1, 'calculationVersion': 1, 'asOf': iso(now), 'windowStart': iso(cutoff),
-            'countingUnit': 'browser_session', 'presenceTimeoutSeconds': presence_seconds,
-            'nodes': nodes, 'edges': edges, 'current': len(active),
-            'booking': ratio(sum(a['success'] is not None for a in cohort), len(cohort)),
-            'bookingSeries': series, 'cancelled': len(cancelled), 'interrupted': len(interrupted)}

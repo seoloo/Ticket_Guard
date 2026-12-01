@@ -1,7 +1,7 @@
 """운영 게시물·샘플을 동일 레이아웃으로 표시하되 오류 시 샘플을 사용하지 않는다."""
-from datetime import datetime, timedelta, timezone
+from datetime import datetime
 
-KST = timezone(timedelta(hours=9))
+from ticket_guard_admin.read_settings import KST
 RULES = {'overlap': '응답 전 중첩', 'retry': '재요청 시도', 'pages': '다중 페이지 계정',
          'fast': '빠른 완료', 'purchases': '단시간 복수 구매', 'limit': '한도 초과'}
 

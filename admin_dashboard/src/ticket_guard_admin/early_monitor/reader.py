@@ -7,6 +7,8 @@ import time
 from pymongo import MongoClient
 from pymongo.errors import PyMongoError
 
+from ticket_guard_admin.read_settings import READ_TIMEOUT_MS
+
 
 class ObservationReadError(ValueError):
     def __init__(self, message, previous_as_of=None):
@@ -104,18 +106,18 @@ def read(uri, selected='[false,null,null]', now=None):
         raise ObservationReadError('사전 관측 조회 설정 없음')
     now = time.time() if now is None else now
     try:
-        with MongoClient(uri, tz_aware=True, serverSelectionTimeoutMS=3000,
-                         connectTimeoutMS=3000, socketTimeoutMS=3000) as client:
+        with MongoClient(uri, tz_aware=True, serverSelectionTimeoutMS=READ_TIMEOUT_MS,
+                         connectTimeoutMS=READ_TIMEOUT_MS, socketTimeoutMS=READ_TIMEOUT_MS) as client:
             db = client.get_default_database()
-            before = db.early_health.find_one({'_id':'pipeline'}, max_time_ms=3000)
-            pointer = db.early_public.find_one({'_id':'pipeline'}, max_time_ms=3000)
+            before = db.early_health.find_one({'_id':'pipeline'}, max_time_ms=READ_TIMEOUT_MS)
+            pointer = db.early_public.find_one({'_id':'pipeline'}, max_time_ms=READ_TIMEOUT_MS)
             if pointer is None:
                 if before and before.get('status') in ('blocked','processing'):
                     raise ObservationReadError('사전 관측 처리 중 또는 실패 · 공개 보류')
                 return None
-            wrapper = db.early_versions.find_one({'_id':pointer['version']}, max_time_ms=3000)
-            after = db.early_health.find_one({'_id':'pipeline'}, max_time_ms=3000)
-            pointer_after = db.early_public.find_one({'_id':'pipeline'}, max_time_ms=3000)
+            wrapper = db.early_versions.find_one({'_id':pointer['version']}, max_time_ms=READ_TIMEOUT_MS)
+            after = db.early_health.find_one({'_id':'pipeline'}, max_time_ms=READ_TIMEOUT_MS)
+            pointer_after = db.early_public.find_one({'_id':'pipeline'}, max_time_ms=READ_TIMEOUT_MS)
             if before != after or pointer != pointer_after or not before or not wrapper:
                 raise ObservationReadError('사전 관측 게시 중 · 재조회 필요')
             if before.get('status') != 'ready':

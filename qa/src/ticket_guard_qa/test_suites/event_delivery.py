@@ -17,6 +17,7 @@ from ticket_guard_qa.domain.models import (
 )
 from ticket_guard_qa.scoring.latency_metrics import calculate_p95
 from ticket_guard_qa.system_targets.target_interfaces import AccountPoolExhaustedError, EventStreamReader, StreamRecord
+from ticket_guard_qa.test_suites.suite_message import format_sampled_failures
 from ticket_guard_qa.test_suites.suite_interface import SuiteContext, SuiteGuide
 from ticket_guard_qa.traffic_generators.session_funnel import ACTOR_PROGRESS_DETAIL_KEY, build_funnel_progress
 from ticket_guard_qa.traffic_generators.virtual_user_traffic import (
@@ -204,7 +205,7 @@ def build_message(report: DeliveryReport, session_results: list[VirtualUserSessi
         (f"중복 {len(report.duplicate_event_ids)}건", report.duplicate_event_ids),
         (f"파티션 키 위반 {len(report.partition_violation_ids)}건", report.partition_violation_ids),
     ]
-    lines = [f"{FAIL_LINE_PREFIX}{title} · {', '.join(items[:2])}" for title, items in failures if items]
+    lines = format_sampled_failures(failures)
     if report.invalid_record_count:
         lines.append(f"{FAIL_LINE_PREFIX}형식 오류 메시지 {report.invalid_record_count}건")
     received_count = report.sent_browser_event_count - len(report.missing_browser_event_ids)

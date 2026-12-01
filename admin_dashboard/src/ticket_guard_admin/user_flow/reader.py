@@ -5,9 +5,10 @@
 from pymongo import MongoClient
 from pymongo.errors import ConfigurationError, InvalidURI, OperationFailure, PyMongoError
 
+from ticket_guard_admin.read_settings import READ_TIMEOUT_MS
+
 from .contracts import FlowError, invalid, scope_key, validate
 
-READ_TIMEOUT_MS = 3000
 
 
 class PublishedFlowReader:

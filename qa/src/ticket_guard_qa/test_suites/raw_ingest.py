@@ -15,6 +15,7 @@ from ticket_guard_qa.system_targets.target_interfaces import (
     RawStoredRecord,
     StreamRecord,
 )
+from ticket_guard_qa.test_suites.suite_message import format_sampled_failures
 from ticket_guard_qa.test_suites.event_delivery import select_qa_records, send_traffic_and_read_stream
 from ticket_guard_qa.test_suites.suite_interface import SuiteContext, SuiteGuide
 
@@ -106,7 +107,7 @@ def build_message(report: RawIngestReport) -> str:
         (f"미분류 {len(report.unclassified_positions)}건", report.unclassified_positions),
         (f"원문 변형 {len(report.altered_positions)}건", report.altered_positions),
     ]
-    lines = [f"{FAIL_LINE_PREFIX}{title} · {', '.join(items[:2])}" for title, items in failures if items]
+    lines = format_sampled_failures(failures)
     lines.append(f"원본 적재 {report.stored_record_count}/{report.qa_record_count}")
     lines.append(f"중복 {len(report.duplicate_positions)} · 오분류 {len(report.misrouted_positions)}"
                  f" · 미분류 {len(report.unclassified_positions)} · 원문 변형 {len(report.altered_positions)}")

@@ -9,6 +9,8 @@ from functools import wraps
 from uuid import uuid4
 
 from .prevention_store import Store
+from .booking_errors import FlowError
+from .catalog import SHOWS
 
 VERSION = 'prevention-2026-11-23-v1'
 SECONDS = 300
@@ -75,7 +77,6 @@ class Policy:
         self.save()
 
     def check(self):
-        from .services import FlowError
         for rule, lock in list(self.state['locks'].items()):
             if self.now >= lock['until']:
                 self.event('prevention_released', rule, restrictionId=lock['id'],
@@ -144,7 +145,6 @@ class Policy:
         if purchased + quantity > 4:
             self.detect('purchase_limit_attempt', purchased + quantity,
                         purchasedQuantity=purchased, requestedQuantity=quantity)
-            from .services import FlowError
             raise FlowError('이 회차는 계정당 총 4매까지 구매할 수 있어요.', 'PURCHASE_LIMIT', 429)
 
 
@@ -186,7 +186,6 @@ def transaction(method):
                     raise
         except (OSError, PyMongoError) as storage_error:
             logger.warning('policy_storage_failed errorClass=%s code=%s', type(storage_error).__name__, getattr(storage_error, 'code', None))
-            from .services import FlowError
             raise FlowError('예매 보호 저장소를 확인할 수 없어요. 잠시 후 다시 시도해 주세요.', 'POLICY_UNAVAILABLE', 503) from None
     return wrapped
 
@@ -208,12 +207,10 @@ def login_attempt(username, authenticate):
             return False, policy.count('login_repeated_failure')
     except (OSError, PyMongoError) as storage_error:
         logger.warning('policy_storage_failed errorClass=%s code=%s', type(storage_error).__name__, getattr(storage_error, 'code', None))
-        from .services import FlowError
         raise FlowError('로그인 보호 저장소를 확인할 수 없어요.', 'POLICY_UNAVAILABLE', 503) from None
 
 
 def booking_policy(repo, user, show_id, attempt=None):
-    from .services import SHOWS
     from .booking_schedule import window
     schedule = SHOWS[show_id]['schedule_id']
     simulated = (bool(attempt.get('scenario')) if attempt else bool(repo.scenarios.get((user, show_id)))) or simulated_account(user)

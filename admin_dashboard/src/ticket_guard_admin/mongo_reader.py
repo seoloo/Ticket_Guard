@@ -5,9 +5,9 @@ from statistics import median
 
 from pymongo import MongoClient
 
-READ_TIMEOUT_MS = 3000
+from ticket_guard_admin.read_settings import KST, READ_TIMEOUT_MS
+
 MAX_EVENTS = 5000
-KST = timezone(timedelta(hours=9))
 EVENT_LABELS = {
     "queue_enter": "대기열 진입", "queue_register": "대기열 등록", "queue_admitted": "입장 허용",
     "captcha_success": "보안문자 통과", "captcha_wrong": "보안문자 오답", "seat_select": "좌석 선택",

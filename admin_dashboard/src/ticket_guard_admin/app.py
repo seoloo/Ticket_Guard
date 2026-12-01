@@ -8,7 +8,7 @@ from fastapi.staticfiles import StaticFiles
 from ticket_guard_admin.pages import ADMIN_DASHBOARD_DIR
 from ticket_guard_admin.dependencies import require_admin
 from ticket_guard_admin.settings import AdminSettings
-from ticket_guard_admin.user_flow.pages import render_published_dashboard
+from ticket_guard_admin.dashboard_page import render_published_dashboard
 
 
 def create_admin_dashboard_app(settings: AdminSettings | None = None) -> FastAPI:

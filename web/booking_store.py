@@ -12,6 +12,9 @@ from pymongo.errors import PyMongoError
 from .prevention_store import Store
 from . import prevention
 from .booking_schedule import transaction_time
+from .booking_errors import FlowError
+from .booking_rules import GENERAL_CAPACITY, INITIAL_SOLD
+from .catalog import SHOWS
 
 logger = logging.getLogger('ticketguard.booking')
 
@@ -128,7 +131,6 @@ class MongoBookingMixin:
                         transaction_time.reset(clock_token)
             except PyMongoError as exc:
                 if exc.has_error_label('TransientTransactionError'): raise
-                from .services import FlowError
                 logger.warning('booking_storage_failed errorClass=%s code=%s', type(exc).__name__, getattr(exc, 'code', None))
                 raise FlowError('예매 저장소를 확인할 수 없어요.', 'POLICY_UNAVAILABLE', 503) from None
 
@@ -145,7 +147,6 @@ class MongoBookingMixin:
             if name == 'confirm':
                 try:row = Store().db.booking_attempts.find_one({'_id':user}, {'value.show_id':1})
                 except PyMongoError:
-                    from .services import FlowError
                     raise FlowError('예매 저장소를 확인할 수 없어요.', 'POLICY_UNAVAILABLE', 503) from None
                 if row: guard = [guard, 'inventory:' + row['value']['show_id']]
         deadline = time.monotonic() + 20
@@ -155,7 +156,6 @@ class MongoBookingMixin:
                 with self.lock: return method(self, *args, **kwargs)
             except PyMongoError as exc:
                 if not exc.has_error_label('TransientTransactionError') or time.monotonic() >= deadline:
-                    from .services import FlowError
                     raise FlowError('예매 저장소를 확인할 수 없어요.', 'POLICY_UNAVAILABLE', 503) from None
                 time.sleep(.01)
             finally:
@@ -184,7 +184,6 @@ class MongoBookingMixin:
                                                    upsert=True, session=session.session)
 
     def inventory(self, show_id):
-        from .services import SHOWS, INITIAL_SOLD
         from .booking_schedule import window
         key = SHOWS[show_id]['schedule_id']
         sale = window(show_id)
@@ -194,7 +193,7 @@ class MongoBookingMixin:
             inventory = None
         if inventory is None or (sale and inventory.get('cycle') != sale['cycle']):
             self.inventories[key] = dict(show_id=show_id, sold=[] if sale else sorted(INITIAL_SOLD),
-                                        remaining=28, cycle=sale['cycle'] if sale else None)
+                                        remaining=GENERAL_CAPACITY, cycle=sale['cycle'] if sale else None)
         return self.inventories[key]
 
     def sold_for(self, show_id):
@@ -206,7 +205,6 @@ class MongoBookingMixin:
             return self.inventory(show_id)['remaining']
 
     def sell(self, show_id, seats, quantity):
-        from .services import SHOWS
         inventory = self.inventory(show_id)
         if SHOWS[show_id]['kind'] == 'reserved':
             inventory['sold'] = sorted(set(inventory['sold']) | set(seats))

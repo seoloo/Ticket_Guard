@@ -4,6 +4,8 @@ from datetime import datetime, timezone
 from pymongo import MongoClient
 from pymongo.errors import PyMongoError
 
+from ticket_guard_admin.read_settings import READ_TIMEOUT_MS
+
 
 class AnomalyReadError(ValueError):
     pass
@@ -14,12 +16,12 @@ def read_anomaly(uri, scope='all', *, now=None):
         raise AnomalyReadError('조회 실패 · 관리자 MongoDB 연결 설정 필요')
     now = now or datetime.now(timezone.utc)
     try:
-        with MongoClient(uri, tz_aware=True, serverSelectionTimeoutMS=3000, connectTimeoutMS=3000,
-                         socketTimeoutMS=3000) as client:
+        with MongoClient(uri, tz_aware=True, serverSelectionTimeoutMS=READ_TIMEOUT_MS, connectTimeoutMS=READ_TIMEOUT_MS,
+                         socketTimeoutMS=READ_TIMEOUT_MS) as client:
             database = client.get_default_database()
-            before = database.anomaly_health.find_one({'_id': 'ingest'}, max_time_ms=3000)
-            document = database.anomaly_public.find_one({'_id': scope}, max_time_ms=3000)
-            after = database.anomaly_health.find_one({'_id': 'ingest'}, max_time_ms=3000)
+            before = database.anomaly_health.find_one({'_id': 'ingest'}, max_time_ms=READ_TIMEOUT_MS)
+            document = database.anomaly_public.find_one({'_id': scope}, max_time_ms=READ_TIMEOUT_MS)
+            after = database.anomaly_health.find_one({'_id': 'ingest'}, max_time_ms=READ_TIMEOUT_MS)
             if before is None or document is None:
                 return None
             if before != after or before.get('status') != 'ready':

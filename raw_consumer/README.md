@@ -174,7 +174,7 @@ SHA-256이며 현재 Compose 기본값과 실제 .env에 고정한다. 매핑을
 
 ```powershell
 docker compose --env-file .env -f compose.raw.yml run --rm --no-deps raw-consumer python -m unittest discover -s tests -v
-docker compose --env-file .env -f compose.raw.yml run --rm --no-deps raw-consumer python integration.py
+docker compose --env-file .env -f compose.raw.yml run --rm --no-deps raw-consumer python -m tests.integration.routing
 ```
 
 integration은 독립 UUID 테스트 토픽/그룹만 사용하고 테스트 source로 문서를 남긴다.

@@ -1,8 +1,8 @@
 """실제·시안 자료의 표시 변환. 실제 조회 실패를 샘플로 대체하지 않는다."""
 import json
-from datetime import datetime, timedelta, timezone
+from datetime import datetime
 
-KST = timezone(timedelta(hours=9))
+from ticket_guard_admin.read_settings import KST
 LABELS = {
  'login_failed':'인증 실패', 'login_locked':'잠금 거절', 'booking_access_rejected':'접근 거절',
  'login_success':'성공', 'login_fail':'실패·잠금 사건',

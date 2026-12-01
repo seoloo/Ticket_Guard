@@ -144,7 +144,7 @@ def test_actual_page_uses_db_data_never_sample(admin_settings,monkeypatch):
     ):
         def unavailable(*args, _error=error, **kwargs):
             raise _error
-        monkeypatch.setattr('ticket_guard_admin.user_flow.pages.' + name, unavailable)
+        monkeypatch.setattr('ticket_guard_admin.dashboard_page.' + name, unavailable)
     response=TestClient(create_admin_dashboard_app(admin_settings),headers={'X-Admin-User':'manager'}).get('/')
     assert response.status_code==200 and response.headers['cache-control']=='no-store'
     assert 'monitor-live-data' in response.text and 'monitor-preview-data' not in response.text

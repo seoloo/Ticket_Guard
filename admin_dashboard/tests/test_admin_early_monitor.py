@@ -55,7 +55,7 @@ def test_actual_preview_auth_and_no_sample_fallback(admin_settings,monkeypatch):
     assert client.get('/').status_code==403
     headers={'X-Admin-User':'manager'}
     def fail(*a,**k): raise ObservationReadError('observation-offline')
-    monkeypatch.setattr('ticket_guard_admin.user_flow.pages.read_early',fail)
+    monkeypatch.setattr('ticket_guard_admin.dashboard_page.read_early',fail)
     actual=client.get('/',headers=headers)
     assert actual.status_code==200 and '조회 실패' in actual.text
     assert actual.context['early']['error']=='observation-offline'
@@ -69,7 +69,7 @@ def test_metric_structure_remains_visible_without_observations(admin_settings,mo
         if failed:
             raise ObservationReadError('observation-offline')
         return None
-    monkeypatch.setattr('ticket_guard_admin.user_flow.pages.read_early',load)
+    monkeypatch.setattr('ticket_guard_admin.dashboard_page.read_early',load)
     client=TestClient(create_admin_dashboard_app(admin_settings))
     response=client.get('/',headers={'X-Admin-User':'manager'})
     assert response.status_code==200

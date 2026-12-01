@@ -5,11 +5,11 @@
 import json
 from datetime import datetime, timedelta, timezone
 
+from ticket_guard_admin.read_settings import KST
+
 from .stages import FLOW_STAGES
 
 from .contracts import moment
-
-KST = timezone(timedelta(hours=9))
 
 
 def korean_time(value):

@@ -5,7 +5,8 @@ from datetime import datetime, timedelta, timezone
 from pymongo import MongoClient
 from pymongo.errors import PyMongoError
 
-from ticket_guard_admin.mongo_reader import FIELDS, KST, MAX_EVENTS, READ_TIMEOUT_MS, build_dashboard
+from ticket_guard_admin.mongo_reader import FIELDS, MAX_EVENTS, build_dashboard
+from ticket_guard_admin.read_settings import KST, READ_TIMEOUT_MS
 
 RUN_ID_PATTERN = re.compile(r"run-(\d{8}-\d{6})-[0-9a-f]{4}")  # QA create_run_id · 시작 시각 UTC
 DEFAULT_RUN_WINDOW = timedelta(minutes=60)  # 종료 시각 미전달 · 시작 후 최대 구간

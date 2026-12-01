@@ -11,53 +11,14 @@ from threading import RLock
 from uuid import uuid4
 from django.conf import settings
 from django.utils.crypto import salted_hmac
-from .events import emit
+from .events import build_event, emit
 from .poster_catalog import WINTER_SHOWS
 from . import prevention
 from .booking_schedule import window
-
-SHOWS = {
-    'blue-hour': dict(id='blue-hour', title='온기', english='WARM FREQUENCIES',
-        genre='콘서트', venue='한빛아트홀', date='2026.11.25', time='19:00',
-        price=55000, kind='reserved', kind_label='지정석', poster='warm.png',
-        tagline='11월의 차가운 공기를 감싸는 따뜻한 라이브.',
-        description='WARM FREQUENCIES — 온기. 한빛아트홀에서 만나는 11월 라이브 세션입니다.'),
-    'open-air': dict(id='open-air', title='겨울의 문턱', english='NOVEMBER LIVE',
-        genre='콘서트', venue='리버사이드 파크', date='2026.11.26', time='18:00',
-        price=35000, kind='general', kind_label='자유석', poster='winter.png',
-        tagline='가을과 겨울 사이, 음악으로 만나는 11월.',
-        description='겨울의 문턱 — NOVEMBER LIVE. 리버사이드 파크에서 만나는 11월 라이브 공연입니다.')
-    , 'spring-concert': dict(id='spring-concert', title='입동의 소리', english='INDIE LIVE / NOVEMBER',
-        genre='콘서트', venue='올림픽공원 올림픽홀', date='2026.11.27', time='19:00', price=65000,
-        kind='reserved', kind_label='지정석', poster='november.png', tagline='11월을 채우는 인디 라이브 사운드.',
-        description='입동의 소리 — INDIE LIVE / NOVEMBER. 올림픽공원 올림픽홀에서 열리는 인디 라이브 공연입니다.')
-    , 'city-night': dict(id='city-night', title='온기', english='WARM FREQUENCIES',
-        genre='페스티벌', venue='세빛섬 컨벤션홀', date='2026.11.28', time='20:00', price=48000,
-        kind='reserved', kind_label='지정석', poster='warm.png', tagline='11월의 차가운 공기를 감싸는 따뜻한 라이브.',
-        description='WARM FREQUENCIES — 온기. 세빛섬 컨벤션홀에서 만나는 11월 라이브 세션입니다.')
-    , 'starlight': dict(id='starlight', title='겨울의 문턱', english='NOVEMBER LIVE',
-        genre='뮤지컬', venue='서울숲 야외무대', date='2026.11.29', time='18:30', price=42000,
-        kind='general', kind_label='자유석', poster='winter.png', tagline='가을과 겨울 사이, 음악으로 만나는 11월.',
-        description='겨울의 문턱 — NOVEMBER LIVE. 서울숲 야외무대에서 만나는 11월 라이브 공연입니다.')
-    , 'summer-rhythm': dict(id='summer-rhythm', title='입동의 소리', english='INDIE LIVE / NOVEMBER',
-        genre='연극', venue='잠실실내체육관', date='2026.11.30', time='19:30', price=58000,
-        kind='reserved', kind_label='지정석', poster='november.png', tagline='11월을 채우는 인디 라이브 사운드.',
-        description='입동의 소리 — INDIE LIVE / NOVEMBER. 잠실실내체육관에서 열리는 인디 라이브 공연입니다.')
-}
-
-SHOWS = {**WINTER_SHOWS, **SHOWS}
-for show in SHOWS.values():
-    # 신규 공연도 서버가 정의한 회차 ID와 날짜 기준 요일을 함께 사용한다.
-    show['schedule_id'] = show['id'] + '-evening'
-    show['weekday'] = '월화수목금토일'[datetime.strptime(show['date'], '%Y.%m.%d').weekday()]
-
-
-class FlowError(Exception):
-    def __init__(self, message, code='INVALID_STATE', status=400, redirect=None):
-        self.message, self.code, self.status, self.redirect = message, code, status, redirect
-
-
-INITIAL_SOLD = {'A5', 'B2', 'B8', 'D3', 'D9', 'F4', 'F8', 'H1', 'H10', 'I4'}
+from .booking_errors import FlowError
+from .booking_rules import GENERAL_CAPACITY, INITIAL_SOLD, MAX_SELECTION_QUANTITY, SEAT_IDS
+from .booking_store import MongoBookingMixin, durable
+from .catalog import SHOWS
 
 
 class MockRepository:
@@ -74,7 +35,7 @@ class MockRepository:
         self.attempts = {}
         self.bookings = {}
         self.sold = INITIAL_SOLD.copy()
-        self.remaining = 28
+        self.remaining = GENERAL_CAPACITY
         self.queue_counter = 0
         self.admission_window = None
         self.admission_count = 0
@@ -102,7 +63,7 @@ class MockRepository:
         sale = window(show_id)
         inventory = self.cycle_inventories.get(show_id)
         if inventory is None or inventory['cycle'] != sale['cycle']:
-            inventory = dict(cycle=sale['cycle'], sold=set(), remaining=28)
+            inventory = dict(cycle=sale['cycle'], sold=set(), remaining=GENERAL_CAPACITY)
             self.cycle_inventories[show_id] = inventory
         return inventory
 
@@ -294,22 +255,9 @@ class MockRepository:
     def confirm(self, user, page_id, attempt_id, sequence, seats, quantity):
         started=time.time()
         with self.lock:
-            durable = prevention.active.get().replay(attempt_id) if isinstance(attempt_id, str) else None
-            if durable and durable.get('user') == user and durable.get('page_id') == page_id:
-                # A committed purchase can be replayed after process restart without
-                # recreating the attempt, changing inventory or debiting the quota.
-                recovered = dict(id=attempt_id, page_id=durable['page_id'], show_id=durable['show_id'],
-                                 scenario=durable.get('scenario'), is_simulation=durable['is_simulation'])
-                policy = prevention.Policy(prevention.active.get(), prevention.scope(user,
-                    durable['show_id'], durable['schedule_id'], durable['is_simulation']), recovered)
-                if self.opens_at(user, durable['show_id']) <= policy.now:
-                    policy.release('not_open_repeat')
-                policy.check()
-                self.bookings[durable['id']] = durable
-                from .events import build_event
-                policy.session.enqueue(build_event(user, 'booking_confirm_replayed', recovered,
-                    details=self.booking_details(durable, started)))
-                return durable
+            recovered = self._replay_committed(user, page_id, attempt_id, started)
+            if recovered is not None:
+                return recovered
             a = self.owned(user, page_id, attempt_id)
             policy = prevention.booking_policy(self, user, a['show_id'], a)
             durable = policy.session.replay(a['id'])
@@ -334,48 +282,31 @@ class MockRepository:
                 show = SHOWS[a['show_id']]
                 selection_error = None
                 if show['kind'] == 'reserved':
-                    valid = {f'{r}{c}' for r in 'ABCDEFGHIJ' for c in range(1, 11)}
                     if not isinstance(seats, list) or any(not isinstance(s, str) for s in seats):
                         selection_error = 'invalid_seat'
                         raise FlowError('좌석 선택을 확인해 주세요.')
-                    if not 1 <= len(seats) <= 4 or len(set(seats)) != len(seats) or not set(seats) <= valid:
-                        selection_error = ('quantity_range' if not 1 <= len(seats) <= 4 else
+                    if not 1 <= len(seats) <= MAX_SELECTION_QUANTITY or len(set(seats)) != len(seats) or not set(seats) <= SEAT_IDS:
+                        selection_error = ('quantity_range' if not 1 <= len(seats) <= MAX_SELECTION_QUANTITY else
                                            'duplicate_seat' if len(set(seats)) != len(seats) else 'invalid_seat')
                         raise FlowError('좌석은 1~4석까지 선택할 수 있어요.', 'SELECTION_LIMIT')
                     if self.sold_for(show['id']).intersection(seats):
                         raise FlowError('선택한 좌석이 먼저 판매되었어요. 다른 좌석을 선택해 주세요.', 'SEAT_SOLD', 409)
                     quantity = len(seats)
                 else:
-                    if type(quantity) is not int or not 1 <= quantity <= 4:
+                    if type(quantity) is not int or not 1 <= quantity <= MAX_SELECTION_QUANTITY:
                         selection_error = 'quantity_range'
                         raise FlowError('관람 인원은 1~4명까지 선택할 수 있어요.', 'SELECTION_LIMIT')
                     if quantity > self.remaining_for(show['id']):
                         raise FlowError(f"잔여 수량이 {self.remaining_for(show['id'])}명으로 변경되었어요. 인원을 수정해 주세요.", 'INSUFFICIENT_STOCK', 409)
                     seats = []
                 policy.event('prevention_evaluated', 'selection_repeat', observed=0, selectionValid=True)
-                policy.quota(quantity)
-                booking_id = 'TG-' + uuid4().hex[:10].upper()
-                b = dict(id=booking_id, user=user, show_id=show['id'], seats=seats,
-                         quantity=quantity, total=show['price'] * quantity,
-                         created_at=datetime.now(timezone.utc).isoformat(),
-                         page_id=page_id, schedule_id=show['schedule_id'], is_simulation=policy.simulation,
-                         booking_attempt_id=a['id'], scenario=a.get('scenario'))
-                if a.get('cycle'): b['cycle'] = a['cycle']
-                policy.session.purchase(policy.target, a['id'], b)
-                policy.session.put('entry:' + policy.target, {'attempt': a['id'], 'status': 'complete'})
-                self.sell(show['id'], seats, quantity)
-                self.bookings[booking_id] = b
-                a['booking_id'], a['stage'] = booking_id, 'complete'
-                from .events import build_event
-                policy.session.enqueue(build_event(user, 'booking_confirm_success', a,
-                    requestSequence=sequence, details=self.booking_details(b, started)))
-                return b
+                return self._record_purchase(policy, user, page_id, a, show, seats, quantity, sequence, started)
             except FlowError as e:
                 if selection_error:
                     policy.count('selection_repeat', selectionError=selection_error)
                     requested = (len(seats) if isinstance(seats, list) and all(isinstance(s, str) for s in seats)
-                                 and len(set(seats)) == len(seats) and set(seats) <= valid else None) if show['kind'] == 'reserved' else quantity
-                    if selection_error == 'quantity_range' and type(requested) is int and requested > 4:
+                                 and len(set(seats)) == len(seats) and set(seats) <= SEAT_IDS else None) if show['kind'] == 'reserved' else quantity
+                    if selection_error == 'quantity_range' and type(requested) is int and requested > MAX_SELECTION_QUANTITY:
                         # Preserve the existing selection error response while recording
                         # the independently exceeded account quota and its restriction.
                         try:
@@ -391,6 +322,43 @@ class MockRepository:
                      details={'seatType':SHOWS[a['show_id']]['kind'],'durationMs':round((time.time()-started)*1000,2),
                               'selectionError':selection_error})
                 raise
+
+    def _replay_committed(self, user, page_id, attempt_id, started):
+        durable = prevention.active.get().replay(attempt_id) if isinstance(attempt_id, str) else None
+        if not durable or durable.get('user') != user or durable.get('page_id') != page_id:
+            return None
+        # A committed purchase can be replayed after process restart without
+        # recreating the attempt, changing inventory or debiting the quota.
+        recovered = dict(id=attempt_id, page_id=durable['page_id'], show_id=durable['show_id'],
+                         scenario=durable.get('scenario'), is_simulation=durable['is_simulation'])
+        policy = prevention.Policy(prevention.active.get(), prevention.scope(user,
+            durable['show_id'], durable['schedule_id'], durable['is_simulation']), recovered)
+        if self.opens_at(user, durable['show_id']) <= policy.now:
+            policy.release('not_open_repeat')
+        policy.check()
+        self.bookings[durable['id']] = durable
+        policy.session.enqueue(build_event(user, 'booking_confirm_replayed', recovered,
+            details=self.booking_details(durable, started)))
+        return durable
+
+    def _record_purchase(self, policy, user, page_id, attempt, show, seats, quantity, sequence, started):
+        policy.quota(quantity)
+        booking_id = 'TG-' + uuid4().hex[:10].upper()
+        booking = dict(id=booking_id, user=user, show_id=show['id'], seats=seats,
+                 quantity=quantity, total=show['price'] * quantity,
+                 created_at=datetime.now(timezone.utc).isoformat(),
+                 page_id=page_id, schedule_id=show['schedule_id'], is_simulation=policy.simulation,
+                 booking_attempt_id=attempt['id'], scenario=attempt.get('scenario'))
+        if attempt.get('cycle'):
+            booking['cycle'] = attempt['cycle']
+        policy.session.purchase(policy.target, attempt['id'], booking)
+        policy.session.put('entry:' + policy.target, {'attempt': attempt['id'], 'status': 'complete'})
+        self.sell(show['id'], seats, quantity)
+        self.bookings[booking_id] = booking
+        attempt['booking_id'], attempt['stage'] = booking_id, 'complete'
+        policy.session.enqueue(build_event(user, 'booking_confirm_success', attempt,
+            requestSequence=sequence, details=self.booking_details(booking, started)))
+        return booking
 
     @staticmethod
     def booking_details(booking,started):
@@ -424,8 +392,7 @@ class MockRepository:
             elif name == 'four_wrong' and a['stage'] == 'captcha':
                 a['wrong'] = 4
             elif name == 'collision' and a['stage'] == 'select' and a['show_id'] == 'blue-hour':
-                valid = {f'{r}{c}' for r in 'ABCDEFGHIJ' for c in range(1, 11)}
-                if not isinstance(seats, list) or not seats or any(not isinstance(s, str) or s not in valid for s in seats):
+                if not isinstance(seats, list) or not seats or any(not isinstance(s, str) or s not in SEAT_IDS for s in seats):
                     raise FlowError('충돌을 확인할 좌석을 먼저 선택해 주세요.')
                 self.sell(a['show_id'], [seats[-1]], 1)
             elif name == 'shortage' and a['stage'] == 'select' and a['show_id'] == 'open-air':
@@ -443,21 +410,20 @@ class MockRepository:
         return self.scenarios.get((user,show_id))
 
 
-from .booking_store import MongoBookingMixin, durable
-
-
 class MongoRepository(MongoBookingMixin, MockRepository):
     """Production workflow: every public operation uses authoritative MongoDB state."""
 
+    current = durable(MockRepository.current)
+    opens_at = durable(MockRepository.opens_at)
+    booking = durable(MockRepository.booking)
+    scenario = durable(MockRepository.scenario)
+    scenario_context = durable(MockRepository.scenario_context)
 
-for _method in ('current', 'opens_at', 'booking', 'scenario', 'scenario_context'):
-    setattr(MongoRepository, _method, durable(getattr(MockRepository, _method)))
+    advance_queue = durable(MongoBookingMixin.advance_queue)
+    queue_status = durable(MongoBookingMixin.queue_status)
+    sold_for = durable(MongoBookingMixin.sold_for)
+    remaining_for = durable(MongoBookingMixin.remaining_for)
+    history = durable(MongoBookingMixin.history)
+
 
 repo = MongoRepository()
-
-# Mongo-specific bounded admission and aggregate rank implementations.
-MongoRepository.advance_queue = durable(MongoBookingMixin.advance_queue)
-MongoRepository.queue_status = durable(MongoBookingMixin.queue_status)
-MongoRepository.sold_for = durable(MongoBookingMixin.sold_for)
-MongoRepository.remaining_for = durable(MongoBookingMixin.remaining_for)
-MongoRepository.history = durable(MongoBookingMixin.history)

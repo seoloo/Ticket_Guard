@@ -4,6 +4,7 @@ from datetime import datetime
 from contextvars import ContextVar
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
+from .catalog import SHOWS
 
 WINDOW_SECONDS = 3600
 STAGGER_SECONDS = 300
@@ -11,7 +12,6 @@ transaction_time = ContextVar('booking_schedule_time', default=None)
 
 
 def window(show_id, now=None):
-    from .services import SHOWS
     configured = settings.BOOKING_OPENS_AT
     if not configured:
         return None  # Explicit legacy mode for existing integrations/tests.

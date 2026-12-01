@@ -31,7 +31,7 @@ def early_scopes(monkeypatch):
     def read(uri, scope):
         requested.append(scope)
         raise ObservationReadError('시험용')
-    monkeypatch.setattr('ticket_guard_admin.user_flow.pages.read_early', read)
+    monkeypatch.setattr('ticket_guard_admin.dashboard_page.read_early', read)
     return requested
 
 

@@ -26,7 +26,7 @@ def publication():
 
 
 def test_network_renders_observed_zero_separately_from_a_chart_gap(monkeypatch):
-    monkeypatch.setattr('ticket_guard_admin.user_flow.pages.read_network', lambda uri: validate(*publication()))
+    monkeypatch.setattr('ticket_guard_admin.dashboard_page.read_network', lambda uri: validate(*publication()))
     app = create_admin_dashboard_app(AdminSettings(mongo_uri='', _env_file=None))
     client = TestClient(app)
     assert client.get('/').status_code == 403

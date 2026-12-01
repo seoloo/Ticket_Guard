@@ -16,7 +16,10 @@ from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_POST, require_GET
 from django.views.decorators.cache import never_cache
 from PIL import Image, ImageDraw, ImageFont
-from .services import repo, SHOWS, FlowError
+from .booking_errors import FlowError
+from .booking_rules import SEAT_COLUMNS, SEAT_ROWS
+from .catalog import SHOWS
+from .services import repo
 from .booking_schedule import window
 from .events import emit, publisher, CLIENT_EVENTS, build_event, event_request_context
 from .event_schema import EventValidationError, timestamp, validate_event, validate_details
@@ -107,7 +110,7 @@ def page(request, screen, identifier=None):
                 context.update(show=SHOWS[a['show_id']], attempt_id=a['id'], sequence=a['sequence'],
                                rank=repo.queue_status(a)[0], queue_wait=repo.queue_status(a)[1], wrong=a['wrong'], remaining=repo.remaining_for(a['show_id']),
                                rows=[dict(label=r, seats=[dict(id=f'{r}{c}', number=c, sold=f'{r}{c}' in repo.sold_for(a['show_id']))
-                                     for c in range(1, 11)]) for r in 'ABCDEFGHIJ'])
+                                     for c in SEAT_COLUMNS]) for r in SEAT_ROWS])
             elif screen == 'complete':
                 b = repo.booking(user, identifier)
                 context.update(booking=b, show=SHOWS[b['show_id']])

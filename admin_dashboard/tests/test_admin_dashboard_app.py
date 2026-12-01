@@ -38,7 +38,7 @@ def test_unpublished_flow_shows_metric_panels_without_numeric_values(monkeypatch
     def unpublished(*args, **kwargs):
         raise FlowError("no_publication", "공개 결과 없음")
 
-    monkeypatch.setattr("ticket_guard_admin.user_flow.pages.PublishedFlowReader.read", unpublished)
+    monkeypatch.setattr("ticket_guard_admin.dashboard_page.PublishedFlowReader.read", unpublished)
     app = create_admin_dashboard_app(AdminSettings(mongo_uri="mongodb://unused/ticketguard", _env_file=None))
     response = TestClient(app).get("/", headers={"X-Admin-User": "manager"})
 

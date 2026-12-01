@@ -1,7 +1,7 @@
 from datetime import datetime, timedelta, timezone
 from math import ceil
 
-from ticket_guard_admin.user_flow.presentation import KST
+from ticket_guard_admin.read_settings import KST
 from ticket_guard_admin.user_flow.contracts import moment
 
 from .reader import COUNTS, FEATURES

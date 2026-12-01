@@ -39,7 +39,7 @@ def test_all_five_real_metrics_evidence_actions_and_existing_screen_are_preserve
     client=publication()
     monkeypatch.setattr('ticket_guard_admin.early_monitor.reader.MongoClient',lambda *a,**k:client)
     result=read('mongodb://unused/target',REAL,now=NOW)
-    monkeypatch.setattr('ticket_guard_admin.user_flow.pages.read_early',lambda *a,**k:result)
+    monkeypatch.setattr('ticket_guard_admin.dashboard_page.read_early',lambda *a,**k:result)
     browser=TestClient(create_admin_dashboard_app(admin_settings))
     assert browser.get('/').status_code==403
     response=browser.get('/',headers={'X-Admin-User':'manager'})

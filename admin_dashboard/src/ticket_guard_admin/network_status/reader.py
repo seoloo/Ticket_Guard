@@ -4,6 +4,8 @@ from datetime import timedelta
 from pymongo import MongoClient
 from pymongo.errors import PyMongoError
 
+from ticket_guard_admin.read_settings import READ_TIMEOUT_MS
+
 from ticket_guard_admin.user_flow.contracts import FlowError, moment
 
 COUNTS = ('requests', 'http4xx', 'http5xx', 'measured', 'slow')
@@ -83,14 +85,14 @@ def read_network(uri):
     if not uri:
         raise NetworkReadError('Missing admin MongoDB connection')
     try:
-        with MongoClient(uri, tz_aware=True, serverSelectionTimeoutMS=3000,
-                         connectTimeoutMS=3000, socketTimeoutMS=3000) as client:
+        with MongoClient(uri, tz_aware=True, serverSelectionTimeoutMS=READ_TIMEOUT_MS,
+                         connectTimeoutMS=READ_TIMEOUT_MS, socketTimeoutMS=READ_TIMEOUT_MS) as client:
             db = client.get_default_database()
             for _ in range(3):
-                current = db.network_read_current.find_one({'_id': 'all'}, max_time_ms=3000)
+                current = db.network_read_current.find_one({'_id': 'all'}, max_time_ms=READ_TIMEOUT_MS)
                 if current is None:
                     return None
-                series = db.network_read_series.find_one({'_id': 'all'}, max_time_ms=3000)
+                series = db.network_read_series.find_one({'_id': 'all'}, max_time_ms=READ_TIMEOUT_MS)
                 if series is not None and current.get('version') == series.get('version'):
                     return validate(current, series)
             raise NetworkReadError('Inconsistent network publication')
